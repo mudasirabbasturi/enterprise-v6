@@ -15,7 +15,6 @@ public/error_log
 /.zed
 /auth.json
 /public/hot
-/public/downloads/
 /public/build_backup/
 /storage/*.key
 /storage/keys/
