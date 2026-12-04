@@ -3,7 +3,6 @@ import { Link, router, usePage } from "@inertiajs/react";
 import {
   UserOutlined,
   LogoutOutlined,
-  CloudDownloadOutlined,
   SearchOutlined,
   LeftOutlined,
   RightOutlined,
