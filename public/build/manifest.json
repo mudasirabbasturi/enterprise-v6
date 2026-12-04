@@ -1092,7 +1092,7 @@
     "isEntry": true
   },
   "resources/js/Dashboard/Auth/Login.jsx": {
-    "file": "assets/Login-D3PFgbf7.js",
+    "file": "assets/Login-D-gMmQzT.js",
     "name": "Login",
     "src": "resources/js/Dashboard/Auth/Login.jsx",
     "isDynamicEntry": true,
@@ -1185,7 +1185,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Attendance/QuickAttendanceModal.jsx": {
-    "file": "assets/QuickAttendanceModal-MZ0WJ1SV.js",
+    "file": "assets/QuickAttendanceModal-DHvXiQtk.js",
     "name": "QuickAttendanceModal",
     "src": "resources/js/Dashboard/Components/Attendance/QuickAttendanceModal.jsx",
     "isDynamicEntry": true,
@@ -1278,7 +1278,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Branch/AddBranch.jsx": {
-    "file": "assets/AddBranch-CvDp4VWR.js",
+    "file": "assets/AddBranch-CNbEswR9.js",
     "name": "AddBranch",
     "src": "resources/js/Dashboard/Components/Branch/AddBranch.jsx",
     "isDynamicEntry": true,
@@ -1379,7 +1379,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Branch/EditBranch.jsx": {
-    "file": "assets/EditBranch-Btvn2rHv.js",
+    "file": "assets/EditBranch-CSEEslWi.js",
     "name": "EditBranch",
     "src": "resources/js/Dashboard/Components/Branch/EditBranch.jsx",
     "isDynamicEntry": true,
@@ -1480,7 +1480,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Branch/ViewBranch.jsx": {
-    "file": "assets/ViewBranch-C9xX54Rs.js",
+    "file": "assets/ViewBranch-8FDcwPBA.js",
     "name": "ViewBranch",
     "src": "resources/js/Dashboard/Components/Branch/ViewBranch.jsx",
     "isDynamicEntry": true,
@@ -1573,7 +1573,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Candidate/CandidatesTable.jsx": {
-    "file": "assets/CandidatesTable-C0KIJYL1.js",
+    "file": "assets/CandidatesTable-DUNnuDQ6.js",
     "name": "CandidatesTable",
     "src": "resources/js/Dashboard/Components/Candidate/CandidatesTable.jsx",
     "isDynamicEntry": true,
@@ -1673,7 +1673,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Candidate/EditCandidate.jsx": {
-    "file": "assets/EditCandidate-D_Um4Bqe.js",
+    "file": "assets/EditCandidate-Cd4m51Tq.js",
     "name": "EditCandidate",
     "src": "resources/js/Dashboard/Components/Candidate/EditCandidate.jsx",
     "isDynamicEntry": true,
@@ -1766,7 +1766,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Candidate/GenerateJobLetter.jsx": {
-    "file": "assets/GenerateJobLetter-DeJxOT15.js",
+    "file": "assets/GenerateJobLetter-BuNjPFek.js",
     "name": "GenerateJobLetter",
     "src": "resources/js/Dashboard/Components/Candidate/GenerateJobLetter.jsx",
     "isDynamicEntry": true,
@@ -1868,7 +1868,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Client/AddClient.jsx": {
-    "file": "assets/AddClient-_5BUYUwh.js",
+    "file": "assets/AddClient-sprp8OdM.js",
     "name": "AddClient",
     "src": "resources/js/Dashboard/Components/Client/AddClient.jsx",
     "isDynamicEntry": true,
@@ -1969,7 +1969,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Client/ClientsTable.jsx": {
-    "file": "assets/ClientsTable-CZeHckjd.js",
+    "file": "assets/ClientsTable-BnPQCPJd.js",
     "name": "ClientsTable",
     "src": "resources/js/Dashboard/Components/Client/ClientsTable.jsx",
     "isDynamicEntry": true,
@@ -2078,7 +2078,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Client/EditClient.jsx": {
-    "file": "assets/EditClient-BytX3ifD.js",
+    "file": "assets/EditClient-CW_6smlV.js",
     "name": "EditClient",
     "src": "resources/js/Dashboard/Components/Client/EditClient.jsx",
     "isDynamicEntry": true,
@@ -2179,7 +2179,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Client/ViewClient.jsx": {
-    "file": "assets/ViewClient-BuVue1p1.js",
+    "file": "assets/ViewClient-DHmNgOXy.js",
     "name": "ViewClient",
     "src": "resources/js/Dashboard/Components/Client/ViewClient.jsx",
     "isDynamicEntry": true,
@@ -2272,7 +2272,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Department/AddDepartment.jsx": {
-    "file": "assets/AddDepartment-Bp-44Vpd.js",
+    "file": "assets/AddDepartment-DMObm3Rm.js",
     "name": "AddDepartment",
     "src": "resources/js/Dashboard/Components/Department/AddDepartment.jsx",
     "isDynamicEntry": true,
@@ -2373,7 +2373,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Department/EditDepartment.jsx": {
-    "file": "assets/EditDepartment-BXOQKx76.js",
+    "file": "assets/EditDepartment-DZTonHTo.js",
     "name": "EditDepartment",
     "src": "resources/js/Dashboard/Components/Department/EditDepartment.jsx",
     "isDynamicEntry": true,
@@ -2474,7 +2474,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Department/ViewDepartment.jsx": {
-    "file": "assets/ViewDepartment-RBwXjzK3.js",
+    "file": "assets/ViewDepartment-5jzFE5LM.js",
     "name": "ViewDepartment",
     "src": "resources/js/Dashboard/Components/Department/ViewDepartment.jsx",
     "isDynamicEntry": true,
@@ -2567,7 +2567,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Designation/AddDesignation.jsx": {
-    "file": "assets/AddDesignation-gN3WW1vg.js",
+    "file": "assets/AddDesignation-DyjqMIGq.js",
     "name": "AddDesignation",
     "src": "resources/js/Dashboard/Components/Designation/AddDesignation.jsx",
     "isDynamicEntry": true,
@@ -2668,7 +2668,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Designation/EditDesignation.jsx": {
-    "file": "assets/EditDesignation-CiA1pysK.js",
+    "file": "assets/EditDesignation-CZQP6WPJ.js",
     "name": "EditDesignation",
     "src": "resources/js/Dashboard/Components/Designation/EditDesignation.jsx",
     "isDynamicEntry": true,
@@ -2769,7 +2769,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Designation/ViewDesignation.jsx": {
-    "file": "assets/ViewDesignation-DkBBHNZM.js",
+    "file": "assets/ViewDesignation-CCS6y_uz.js",
     "name": "ViewDesignation",
     "src": "resources/js/Dashboard/Components/Designation/ViewDesignation.jsx",
     "isDynamicEntry": true,
@@ -2946,7 +2946,7 @@
     ]
   },
   "resources/js/Dashboard/Components/LeaveManagement/HolidayForm.jsx": {
-    "file": "assets/HolidayForm-BP6LjZbt.js",
+    "file": "assets/HolidayForm-Cw4GcI-X.js",
     "name": "HolidayForm",
     "src": "resources/js/Dashboard/Components/LeaveManagement/HolidayForm.jsx",
     "isDynamicEntry": true,
@@ -3039,7 +3039,7 @@
     ]
   },
   "resources/js/Dashboard/Components/LeaveManagement/LeaveBalanceForm.jsx": {
-    "file": "assets/LeaveBalanceForm-DU-Sioy9.js",
+    "file": "assets/LeaveBalanceForm-R-bm4gsZ.js",
     "name": "LeaveBalanceForm",
     "src": "resources/js/Dashboard/Components/LeaveManagement/LeaveBalanceForm.jsx",
     "isDynamicEntry": true,
@@ -3133,7 +3133,7 @@
     ]
   },
   "resources/js/Dashboard/Components/LeaveManagement/LeavePolicyForm.jsx": {
-    "file": "assets/LeavePolicyForm-Wtmvrz4r.js",
+    "file": "assets/LeavePolicyForm-BIT-Kwdf.js",
     "name": "LeavePolicyForm",
     "src": "resources/js/Dashboard/Components/LeaveManagement/LeavePolicyForm.jsx",
     "isDynamicEntry": true,
@@ -3226,7 +3226,7 @@
     ]
   },
   "resources/js/Dashboard/Components/LeaveManagement/LeaveRequestForm.jsx": {
-    "file": "assets/LeaveRequestForm-Clg9smqj.js",
+    "file": "assets/LeaveRequestForm-CxTC3Tu8.js",
     "name": "LeaveRequestForm",
     "src": "resources/js/Dashboard/Components/LeaveManagement/LeaveRequestForm.jsx",
     "isDynamicEntry": true,
@@ -3320,7 +3320,7 @@
     ]
   },
   "resources/js/Dashboard/Components/LeaveManagement/LeaveTypeForm.jsx": {
-    "file": "assets/LeaveTypeForm-CAVRTVpq.js",
+    "file": "assets/LeaveTypeForm-vAHy93Mm.js",
     "name": "LeaveTypeForm",
     "src": "resources/js/Dashboard/Components/LeaveManagement/LeaveTypeForm.jsx",
     "isDynamicEntry": true,
@@ -3413,7 +3413,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Media/Index.jsx": {
-    "file": "assets/Index-BdpGJ6gU.js",
+    "file": "assets/Index-BP3ALGr4.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Components/Media/Index.jsx",
     "isDynamicEntry": true,
@@ -3506,7 +3506,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Modal/Projects/AddProject.jsx": {
-    "file": "assets/AddProject-D3efmYwt.js",
+    "file": "assets/AddProject-CCg32rll.js",
     "name": "AddProject",
     "src": "resources/js/Dashboard/Components/Modal/Projects/AddProject.jsx",
     "isDynamicEntry": true,
@@ -3607,7 +3607,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Modal/Projects/EditProject.jsx": {
-    "file": "assets/EditProject-NMFpT3mb.js",
+    "file": "assets/EditProject-CpLSojq9.js",
     "name": "EditProject",
     "src": "resources/js/Dashboard/Components/Modal/Projects/EditProject.jsx",
     "isDynamicEntry": true,
@@ -3708,7 +3708,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Modal/Projects/ViewProject.jsx": {
-    "file": "assets/ViewProject-BCYgx4EY.js",
+    "file": "assets/ViewProject-DsiGtrn3.js",
     "name": "ViewProject",
     "src": "resources/js/Dashboard/Components/Modal/Projects/ViewProject.jsx",
     "isDynamicEntry": true,
@@ -3863,7 +3863,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/AddProject.jsx": {
-    "file": "assets/AddProject-Rr8bnU2R.js",
+    "file": "assets/AddProject-D7ikK_8B.js",
     "name": "AddProject",
     "src": "resources/js/Dashboard/Components/Project/AddProject.jsx",
     "isDynamicEntry": true,
@@ -3964,7 +3964,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/EditColumn.jsx": {
-    "file": "assets/EditColumn-llJDKMrZ.js",
+    "file": "assets/EditColumn-PWqmvOYQ.js",
     "name": "EditColumn",
     "src": "resources/js/Dashboard/Components/Project/EditColumn.jsx",
     "isDynamicEntry": true,
@@ -4065,7 +4065,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/EditProject.jsx": {
-    "file": "assets/EditProject-BmDSq0tp.js",
+    "file": "assets/EditProject-BXcjSvYW.js",
     "name": "EditProject",
     "src": "resources/js/Dashboard/Components/Project/EditProject.jsx",
     "isDynamicEntry": true,
@@ -4166,7 +4166,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/ProjectHeader.jsx": {
-    "file": "assets/ProjectHeader-BvoMuxsv.js",
+    "file": "assets/ProjectHeader-DhrAJJGD.js",
     "name": "ProjectHeader",
     "src": "resources/js/Dashboard/Components/Project/ProjectHeader.jsx",
     "isDynamicEntry": true,
@@ -4259,7 +4259,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/ProjectsTable.jsx": {
-    "file": "assets/ProjectsTable-BWSDJCfy.js",
+    "file": "assets/ProjectsTable-v2KRA6WR.js",
     "name": "ProjectsTable",
     "src": "resources/js/Dashboard/Components/Project/ProjectsTable.jsx",
     "isDynamicEntry": true,
@@ -4360,7 +4360,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/TeamMembers/AddEditPoint.jsx": {
-    "file": "assets/AddEditPoint-EEaPX0em.js",
+    "file": "assets/AddEditPoint-DntscANS.js",
     "name": "AddEditPoint",
     "src": "resources/js/Dashboard/Components/Project/TeamMembers/AddEditPoint.jsx",
     "isDynamicEntry": true,
@@ -4453,7 +4453,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/TeamMembers/EditJoinProject.jsx": {
-    "file": "assets/EditJoinProject-EuQpVbW4.js",
+    "file": "assets/EditJoinProject-DQIMNoj5.js",
     "name": "EditJoinProject",
     "src": "resources/js/Dashboard/Components/Project/TeamMembers/EditJoinProject.jsx",
     "isDynamicEntry": true,
@@ -4546,7 +4546,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/TeamMembers/JoinProject.jsx": {
-    "file": "assets/JoinProject-DhJJ0dWr.js",
+    "file": "assets/JoinProject-Ctyi4TD4.js",
     "name": "JoinProject",
     "src": "resources/js/Dashboard/Components/Project/TeamMembers/JoinProject.jsx",
     "isDynamicEntry": true,
@@ -4639,7 +4639,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/TeamMembers/ViewJoinProject.jsx": {
-    "file": "assets/ViewJoinProject-DVNl_MkQ.js",
+    "file": "assets/ViewJoinProject-SEdqdc1W.js",
     "name": "ViewJoinProject",
     "src": "resources/js/Dashboard/Components/Project/TeamMembers/ViewJoinProject.jsx",
     "isDynamicEntry": true,
@@ -4732,7 +4732,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/ViewProject.jsx": {
-    "file": "assets/ViewProject-DR18ofIX.js",
+    "file": "assets/ViewProject-Cq4kyeoO.js",
     "name": "ViewProject",
     "src": "resources/js/Dashboard/Components/Project/ViewProject.jsx",
     "isDynamicEntry": true,
@@ -4861,7 +4861,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Project/self/ProjectHeader.jsx": {
-    "file": "assets/ProjectHeader-BIU2RqC0.js",
+    "file": "assets/ProjectHeader-aHAVScAX.js",
     "name": "ProjectHeader",
     "src": "resources/js/Dashboard/Components/Project/self/ProjectHeader.jsx",
     "isDynamicEntry": true,
@@ -4954,7 +4954,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Role/AddRole.jsx": {
-    "file": "assets/AddRole-DHLhHnry.js",
+    "file": "assets/AddRole-CV1PJu5x.js",
     "name": "AddRole",
     "src": "resources/js/Dashboard/Components/Role/AddRole.jsx",
     "isDynamicEntry": true,
@@ -5047,7 +5047,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Role/EditRole.jsx": {
-    "file": "assets/EditRole-aWI1r882.js",
+    "file": "assets/EditRole-Cd_h7gJ8.js",
     "name": "EditRole",
     "src": "resources/js/Dashboard/Components/Role/EditRole.jsx",
     "isDynamicEntry": true,
@@ -5140,7 +5140,7 @@
     ]
   },
   "resources/js/Dashboard/Components/Role/ViewRole.jsx": {
-    "file": "assets/ViewRole-C7j0LslW.js",
+    "file": "assets/ViewRole-CKqf4hlL.js",
     "name": "ViewRole",
     "src": "resources/js/Dashboard/Components/Role/ViewRole.jsx",
     "isDynamicEntry": true,
@@ -5346,7 +5346,7 @@
     ]
   },
   "resources/js/Dashboard/Components/User/AddUser.jsx": {
-    "file": "assets/AddUser-lKwRymxa.js",
+    "file": "assets/AddUser-BXqltv7x.js",
     "name": "AddUser",
     "src": "resources/js/Dashboard/Components/User/AddUser.jsx",
     "isDynamicEntry": true,
@@ -5447,7 +5447,7 @@
     ]
   },
   "resources/js/Dashboard/Components/User/EditUser.jsx": {
-    "file": "assets/EditUser-BK1G8G49.js",
+    "file": "assets/EditUser-DNpR-0aK.js",
     "name": "EditUser",
     "src": "resources/js/Dashboard/Components/User/EditUser.jsx",
     "isDynamicEntry": true,
@@ -5548,7 +5548,7 @@
     ]
   },
   "resources/js/Dashboard/Components/User/EditUserColumn.jsx": {
-    "file": "assets/EditUserColumn-mOcx5bxo.js",
+    "file": "assets/EditUserColumn-2Jh_TPFK.js",
     "name": "EditUserColumn",
     "src": "resources/js/Dashboard/Components/User/EditUserColumn.jsx",
     "isDynamicEntry": true,
@@ -5649,7 +5649,7 @@
     ]
   },
   "resources/js/Dashboard/Components/User/UsersTable.jsx": {
-    "file": "assets/UsersTable-cfGHk_hy.js",
+    "file": "assets/UsersTable-DPhyRTAT.js",
     "name": "UsersTable",
     "src": "resources/js/Dashboard/Components/User/UsersTable.jsx",
     "isDynamicEntry": true,
@@ -5749,7 +5749,7 @@
     ]
   },
   "resources/js/Dashboard/Components/User/ViewUser.jsx": {
-    "file": "assets/ViewUser-DS0xPs1I.js",
+    "file": "assets/ViewUser-DIsYij5d.js",
     "name": "ViewUser",
     "src": "resources/js/Dashboard/Components/User/ViewUser.jsx",
     "isDynamicEntry": true,
@@ -5935,7 +5935,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Branch/Index.jsx": {
-    "file": "assets/Index-B0JgWNQk.js",
+    "file": "assets/Index-7H6nfQRa.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Branch/Index.jsx",
     "isDynamicEntry": true,
@@ -6049,7 +6049,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Candidate/Index.jsx": {
-    "file": "assets/Index-D9hvlrh5.js",
+    "file": "assets/Index-BB-bfEYF.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Candidate/Index.jsx",
     "isDynamicEntry": true,
@@ -6147,7 +6147,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Client/Index.jsx": {
-    "file": "assets/Index-DjllbBTn.js",
+    "file": "assets/Index-DfzqhvWC.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Client/Index.jsx",
     "isDynamicEntry": true,
@@ -6337,7 +6337,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Department/Index.jsx": {
-    "file": "assets/Index-B5DXGzCU.js",
+    "file": "assets/Index-1CE9bBKS.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Department/Index.jsx",
     "isDynamicEntry": true,
@@ -6451,7 +6451,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Designation/Index.jsx": {
-    "file": "assets/Index-C_tXbj5Z.js",
+    "file": "assets/Index-41cTWjrx.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Designation/Index.jsx",
     "isDynamicEntry": true,
@@ -6565,7 +6565,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Errors/ErrorPage.jsx": {
-    "file": "assets/ErrorPage-Bj0Dygke.js",
+    "file": "assets/ErrorPage-B3ZFbyfb.js",
     "name": "ErrorPage",
     "src": "resources/js/Dashboard/Pages/Errors/ErrorPage.jsx",
     "isDynamicEntry": true,
@@ -6658,7 +6658,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/FileManager/Index.jsx": {
-    "file": "assets/Index-BlN2snuy.js",
+    "file": "assets/Index-DeqTCvkW.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/FileManager/Index.jsx",
     "isDynamicEntry": true,
@@ -6751,7 +6751,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/LastScreenshots.jsx": {
-    "file": "assets/LastScreenshots-Bs2swwRZ.js",
+    "file": "assets/LastScreenshots-Bin7k1RU.js",
     "name": "LastScreenshots",
     "src": "resources/js/Dashboard/Pages/LastScreenshots.jsx",
     "isDynamicEntry": true,
@@ -6845,7 +6845,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/LeaveManagement/Holidays.jsx": {
-    "file": "assets/Holidays-DVC8jx0-.js",
+    "file": "assets/Holidays-B7eHSvXY.js",
     "name": "Holidays",
     "src": "resources/js/Dashboard/Pages/LeaveManagement/Holidays.jsx",
     "isDynamicEntry": true,
@@ -6939,7 +6939,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/LeaveManagement/LeaveBalances.jsx": {
-    "file": "assets/LeaveBalances-1VXCMJfb.js",
+    "file": "assets/LeaveBalances-HjHZAXI_.js",
     "name": "LeaveBalances",
     "src": "resources/js/Dashboard/Pages/LeaveManagement/LeaveBalances.jsx",
     "isDynamicEntry": true,
@@ -7041,7 +7041,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/LeaveManagement/LeaveRequests.jsx": {
-    "file": "assets/LeaveRequests-C7yRBGns.js",
+    "file": "assets/LeaveRequests-NA6xiK6h.js",
     "name": "LeaveRequests",
     "src": "resources/js/Dashboard/Pages/LeaveManagement/LeaveRequests.jsx",
     "isDynamicEntry": true,
@@ -7143,7 +7143,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/LeaveManagement/LeaveTypes.jsx": {
-    "file": "assets/LeaveTypes-BYMMja3h.js",
+    "file": "assets/LeaveTypes-w1PieFEg.js",
     "name": "LeaveTypes",
     "src": "resources/js/Dashboard/Pages/LeaveManagement/LeaveTypes.jsx",
     "isDynamicEntry": true,
@@ -7262,7 +7262,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/MyActivity.jsx": {
-    "file": "assets/MyActivity-DUyi1JTE.js",
+    "file": "assets/MyActivity-pBn80cdE.js",
     "name": "MyActivity",
     "src": "resources/js/Dashboard/Pages/MyActivity.jsx",
     "isDynamicEntry": true,
@@ -7365,7 +7365,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/FinalSheets.jsx": {
-    "file": "assets/FinalSheets--uGee_ys.js",
+    "file": "assets/FinalSheets-D9dwPEhd.js",
     "name": "FinalSheets",
     "src": "resources/js/Dashboard/Pages/Payroll/FinalSheets.jsx",
     "isDynamicEntry": true,
@@ -7532,7 +7532,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/MyPayroll.jsx": {
-    "file": "assets/MyPayroll-C6Hm9J-p.js",
+    "file": "assets/MyPayroll-CqKN66xA.js",
     "name": "MyPayroll",
     "src": "resources/js/Dashboard/Pages/Payroll/MyPayroll.jsx",
     "isDynamicEntry": true,
@@ -7833,7 +7833,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/PenaltyManagement.jsx": {
-    "file": "assets/PenaltyManagement-CqcmCPdp.js",
+    "file": "assets/PenaltyManagement-iVReqzrl.js",
     "name": "PenaltyManagement",
     "src": "resources/js/Dashboard/Pages/Payroll/PenaltyManagement.jsx",
     "isDynamicEntry": true,
@@ -7933,7 +7933,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/SalaryPackages.jsx": {
-    "file": "assets/SalaryPackages-BCCeaznC.js",
+    "file": "assets/SalaryPackages-ClXbk4A2.js",
     "name": "SalaryPackages",
     "src": "resources/js/Dashboard/Pages/Payroll/SalaryPackages.jsx",
     "isDynamicEntry": true,
@@ -8033,7 +8033,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/SalarySetup.jsx": {
-    "file": "assets/SalarySetup-DFjmFKRa.js",
+    "file": "assets/SalarySetup-B1GHZqqt.js",
     "name": "SalarySetup",
     "src": "resources/js/Dashboard/Pages/Payroll/SalarySetup.jsx",
     "isDynamicEntry": true,
@@ -8133,7 +8133,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/SalarySheet.jsx": {
-    "file": "assets/SalarySheet-Btp9g9iE.js",
+    "file": "assets/SalarySheet-BrHmpUxB.js",
     "name": "SalarySheet",
     "src": "resources/js/Dashboard/Pages/Payroll/SalarySheet.jsx",
     "isDynamicEntry": true,
@@ -8233,7 +8233,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Payroll/TaxManagement.jsx": {
-    "file": "assets/TaxManagement-DBUYbVwi.js",
+    "file": "assets/TaxManagement-CJYEY4ME.js",
     "name": "TaxManagement",
     "src": "resources/js/Dashboard/Pages/Payroll/TaxManagement.jsx",
     "isDynamicEntry": true,
@@ -8333,7 +8333,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Permission/Index.jsx": {
-    "file": "assets/Index-7OZYaEHB.js",
+    "file": "assets/Index-Deq-4-v0.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Permission/Index.jsx",
     "isDynamicEntry": true,
@@ -8436,7 +8436,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Project/Index.jsx": {
-    "file": "assets/Index-DqA4PFJV.js",
+    "file": "assets/Index-BKFfV6fQ.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Project/Index.jsx",
     "isDynamicEntry": true,
@@ -8542,7 +8542,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Project/ProjectCountChart.jsx": {
-    "file": "assets/ProjectCountChart-B36bsg5A.js",
+    "file": "assets/ProjectCountChart-BaXBBnNI.js",
     "name": "ProjectCountChart",
     "src": "resources/js/Dashboard/Pages/Project/ProjectCountChart.jsx",
     "isDynamicEntry": true,
@@ -8637,7 +8637,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Project/ProjectReportChart.jsx": {
-    "file": "assets/ProjectReportChart-CPf6Iwfs.js",
+    "file": "assets/ProjectReportChart-w--am9HJ.js",
     "name": "ProjectReportChart",
     "src": "resources/js/Dashboard/Pages/Project/ProjectReportChart.jsx",
     "isDynamicEntry": true,
@@ -8736,7 +8736,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Project/Report.jsx": {
-    "file": "assets/Report-Cf3udMsk.js",
+    "file": "assets/Report-5q5WrPLc.js",
     "name": "Report",
     "src": "resources/js/Dashboard/Pages/Project/Report.jsx",
     "isDynamicEntry": true,
@@ -8836,7 +8836,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Role/Index.jsx": {
-    "file": "assets/Index-C6rUvGOC.js",
+    "file": "assets/Index-DcWlltnB.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/Role/Index.jsx",
     "isDynamicEntry": true,
@@ -9198,7 +9198,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Settings/TrackerRelease.jsx": {
-    "file": "assets/TrackerRelease-CYF2XZ5G.js",
+    "file": "assets/TrackerRelease-DtRcaag_.js",
     "name": "TrackerRelease",
     "src": "resources/js/Dashboard/Pages/Settings/TrackerRelease.jsx",
     "isDynamicEntry": true,
@@ -9291,7 +9291,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Tracker/InstalledMachinesPage.jsx": {
-    "file": "assets/InstalledMachinesPage-CSHEfYv5.js",
+    "file": "assets/InstalledMachinesPage-CV6Vl5WD.js",
     "name": "InstalledMachinesPage",
     "src": "resources/js/Dashboard/Pages/Tracker/InstalledMachinesPage.jsx",
     "isDynamicEntry": true,
@@ -9391,7 +9391,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Tracker/TrackerNotificationsPage.jsx": {
-    "file": "assets/TrackerNotificationsPage-DP_Zt16Q.js",
+    "file": "assets/TrackerNotificationsPage-MsOGPl2w.js",
     "name": "TrackerNotificationsPage",
     "src": "resources/js/Dashboard/Pages/Tracker/TrackerNotificationsPage.jsx",
     "isDynamicEntry": true,
@@ -9484,7 +9484,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/Tracker/TrackerQueueLogsPage.jsx": {
-    "file": "assets/TrackerQueueLogsPage-DDJ_f4ee.js",
+    "file": "assets/TrackerQueueLogsPage-RmRKceSd.js",
     "name": "TrackerQueueLogsPage",
     "src": "resources/js/Dashboard/Pages/Tracker/TrackerQueueLogsPage.jsx",
     "isDynamicEntry": true,
@@ -9584,7 +9584,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/User/Index.jsx": {
-    "file": "assets/Index-BnOpgKX8.js",
+    "file": "assets/Index-Biq9-Gbd.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/User/Index.jsx",
     "isDynamicEntry": true,
@@ -9685,7 +9685,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/User/Profile.jsx": {
-    "file": "assets/Profile-CQwg4Leo.js",
+    "file": "assets/Profile-bY0Tn6no.js",
     "name": "Profile",
     "src": "resources/js/Dashboard/Pages/User/Profile.jsx",
     "isDynamicEntry": true,
@@ -9784,7 +9784,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/UserTracking.jsx": {
-    "file": "assets/UserTracking-CyPIrF5f.js",
+    "file": "assets/UserTracking-Ct6EEJw8.js",
     "name": "UserTracking",
     "src": "resources/js/Dashboard/Pages/UserTracking.jsx",
     "isDynamicEntry": true,
@@ -9885,7 +9885,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/WorkSchedule/Index.jsx": {
-    "file": "assets/Index-BjJ-M0VL.js",
+    "file": "assets/Index-DYzxyP3U.js",
     "name": "Index",
     "src": "resources/js/Dashboard/Pages/WorkSchedule/Index.jsx",
     "isDynamicEntry": true,
@@ -9978,7 +9978,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/WorkSchedule/MyAttendance.jsx": {
-    "file": "assets/MyAttendance-DLYBoQ8A.js",
+    "file": "assets/MyAttendance-BQlD7Bt8.js",
     "name": "MyAttendance",
     "src": "resources/js/Dashboard/Pages/WorkSchedule/MyAttendance.jsx",
     "isDynamicEntry": true,
@@ -10078,7 +10078,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/WorkSchedule/MySchedule.jsx": {
-    "file": "assets/MySchedule-OAZMjYyd.js",
+    "file": "assets/MySchedule-C-ypaIw7.js",
     "name": "MySchedule",
     "src": "resources/js/Dashboard/Pages/WorkSchedule/MySchedule.jsx",
     "isDynamicEntry": true,
@@ -10178,7 +10178,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/WorkSchedule/Shifts.jsx": {
-    "file": "assets/Shifts-BfvdhNTp.js",
+    "file": "assets/Shifts-CALUdmDl.js",
     "name": "Shifts",
     "src": "resources/js/Dashboard/Pages/WorkSchedule/Shifts.jsx",
     "isDynamicEntry": true,
@@ -10278,7 +10278,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/WorkSchedule/UserAttendance.jsx": {
-    "file": "assets/UserAttendance-pbhp_Noq.js",
+    "file": "assets/UserAttendance-CB9Fzgj6.js",
     "name": "UserAttendance",
     "src": "resources/js/Dashboard/Pages/WorkSchedule/UserAttendance.jsx",
     "isDynamicEntry": true,
@@ -10378,7 +10378,7 @@
     ]
   },
   "resources/js/Dashboard/Pages/WorkSchedule/UserSchedules.jsx": {
-    "file": "assets/UserSchedules-BXC7tC80.js",
+    "file": "assets/UserSchedules-CCsIqrQ7.js",
     "name": "UserSchedules",
     "src": "resources/js/Dashboard/Pages/WorkSchedule/UserSchedules.jsx",
     "isDynamicEntry": true,
@@ -10478,7 +10478,7 @@
     ]
   },
   "resources/js/app.jsx": {
-    "file": "assets/app-DeGmjRAN.js",
+    "file": "assets/app-BOSi47gS.js",
     "name": "app",
     "src": "resources/js/app.jsx",
     "isEntry": true,
