@@ -1,0 +1,252 @@
+.menuItem {
+    position: relative;
+    list-style: none;
+    margin: 2px 8px;
+}
+
+.nestedItem {
+    margin: 0;
+}
+
+.menuHeader {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    cursor: pointer;
+    color: var(--text-secondary, #475569);
+    border-radius: 9px;
+    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    position: relative;
+    text-decoration: none;
+}
+
+.nestedHeader {
+    height: 36px;
+    font-size: 13px;
+    border-radius: 8px;
+}
+
+/* Hover: subtle glow */
+.menuHeader:hover {
+    background-color: rgba(22, 119, 255, 0.06);
+    color: #1677ff;
+    box-shadow: 0 0 0 1px rgba(22, 119, 255, 0.08), 0 2px 8px rgba(22, 119, 255, 0.06);
+}
+
+.activeParent {
+    color: #1677ff;
+    font-weight: 600;
+}
+
+.miniHeader {
+    justify-content: center;
+    padding: 0;
+    margin: 4px 0;
+    border-radius: 9px;
+}
+
+/* Icon with glow */
+.icon {
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.04));
+}
+
+.menuHeader:hover .icon {
+    filter: drop-shadow(0 0 6px rgba(22, 119, 255, 0.35));
+    transform: scale(1.05);
+    color: #1677ff;
+}
+
+.activeParent .icon,
+.activeLink .icon {
+    filter: drop-shadow(0 0 8px rgba(22, 119, 255, 0.4));
+    color: #1677ff;
+}
+
+.title {
+    margin-left: 10px;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.subLabel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.subIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: #94a3b8;
+    opacity: 0.6;
+    transition: all 0.18s ease;
+}
+
+.menuHeader:hover .subIcon {
+    color: #1677ff;
+    opacity: 1;
+}
+
+.activeLink .subIcon {
+    color: #1677ff;
+    opacity: 1;
+}
+
+.subIconOpen {
+    color: #1677ff;
+    opacity: 1;
+    transform: rotate(90deg);
+}
+
+.chevron {
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    color: #94a3b8;
+    transition: color 0.18s ease, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    margin-left: auto;
+}
+
+.menuHeader:hover .chevron {
+    color: #1677ff;
+}
+
+.chevronOpen {
+    transform: rotate(90deg);
+    color: #1677ff;
+}
+
+/* Inline Submenu (Expanded) */
+.inlineSubmenu {
+    list-style: none;
+    padding: 0;
+    border-left: 1.5px solid rgba(22, 119, 255, 0.12);
+    position: relative;
+    margin-left: 20px;
+}
+
+.inlineSubmenu .inlineSubmenu {
+    border-left: 1px solid rgba(22, 119, 255, 0.08);
+    margin-left: 14px;
+}
+
+.menuLink {
+    text-decoration: none;
+    display: block;
+    color: inherit;
+}
+
+/* Active Link - refined glow from reference */
+.activeLink .menuHeader {
+    background: linear-gradient(135deg, rgba(22, 119, 255, 0.1) 0%, rgba(22, 119, 255, 0.06) 100%) !important;
+    color: #1677ff !important;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(22, 119, 255, 0.15), 0 2px 12px rgba(22, 119, 255, 0.1) !important;
+}
+
+.activeLink .chevron {
+    color: #1677ff !important;
+}
+
+/* Flyout (Mini Mode) */
+.flyout {
+    position: fixed;
+    left: 76px;
+    width: 220px;
+    background-color: #ffffff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    z-index: 1100;
+    padding: 6px 0;
+    animation: slideIn 0.18s ease-out;
+}
+
+.flyoutHeader {
+    padding: 8px 16px;
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 13.5px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 4px;
+}
+
+.flyoutList {
+    padding: 2px 0;
+    list-style: none;
+    margin: 0;
+}
+
+.flyoutItem {
+    padding: 7px 14px;
+    font-size: 13px;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+    margin: 2px 6px;
+}
+
+.flyoutItem:hover {
+    color: #1677ff;
+    background-color: rgba(22, 119, 255, 0.06);
+    box-shadow: 0 0 0 1px rgba(22, 119, 255, 0.06);
+}
+
+.flyoutActive {
+    color: #1677ff !important;
+    background: linear-gradient(135deg, rgba(22, 119, 255, 0.1) 0%, rgba(22, 119, 255, 0.05) 100%) !important;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(22, 119, 255, 0.12);
+}
+
+.subLeaf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: #94a3b8;
+    transition: all 0.18s ease;
+}
+
+.menuHeader:hover .subLeaf,
+.activeLink .subLeaf {
+    color: #1677ff;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}

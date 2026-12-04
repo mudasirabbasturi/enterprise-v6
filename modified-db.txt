@@ -1,0 +1,243 @@
+================================================================================
+ENTERPRISE V6 - DATABASE MODIFICATIONS LOG (PRODUCTION MIGRATION SCRIPT)
+================================================================================
+Generated Date: 2026-11-22
+Purpose: Complete reference SQL commands to run on Production MySQL Database for:
+         1. Google Drive Cloud Storage Integration & Tracker Screenshot fixes.
+         2. Pusher Real-Time WebSocket Configuration.
+         3. AI Assistant Autonomous Database Agent (Conversations & Message History).
+         4. AI Secure Read-Only Virtual Views (Security & Privacy Sandbox).
+================================================================================
+
+--------------------------------------------------------------------------------
+1. NEW TABLE CREATED: `tracker_settings`
+--------------------------------------------------------------------------------
+Purpose: Stores Google Drive configuration, authentication mode (OAuth2 / Service Account),
+         Google OAuth client credentials, refresh tokens, and global tracker intervals.
+
+SQL Command to Run on Production:
+--------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `tracker_settings` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `google_drive_folder_id` varchar(255) DEFAULT '1FuuCUVEv-jNQfufj-8g4IkSO0RP6s1XX',
+  `google_auth_mode` varchar(50) DEFAULT 'oauth2',
+  `google_oauth_client_id` text DEFAULT NULL,
+  `google_oauth_client_secret` text DEFAULT NULL,
+  `google_oauth_refresh_token` text DEFAULT NULL,
+  `google_oauth_email` varchar(255) DEFAULT NULL,
+  `tracker_screenshot_interval` int(11) DEFAULT 120,
+  `tracker_sync_interval` int(11) DEFAULT 25,
+  `tracker_admin_password` varchar(255) DEFAULT 'bidwinners12',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Initial default seed record:
+INSERT INTO `tracker_settings` (
+  `id`,
+  `google_drive_folder_id`,
+  `google_auth_mode`,
+  `google_oauth_client_id`,
+  `google_oauth_client_secret`,
+  `google_oauth_refresh_token`,
+  `google_oauth_email`,
+  `tracker_screenshot_interval`,
+  `tracker_sync_interval`,
+  `tracker_admin_password`
+) VALUES (
+  1,
+  'YOUR_GOOGLE_DRIVE_FOLDER_ID',
+  'oauth2',
+  'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+  'YOUR_GOOGLE_CLIENT_SECRET',
+  'YOUR_GOOGLE_REFRESH_TOKEN',
+  'admin@example.com',
+  120,
+  25,
+  'YOUR_ADMIN_PASSWORD'
+) ON DUPLICATE KEY UPDATE `updated_at` = NOW();
+
+
+--------------------------------------------------------------------------------
+2. EXISTING TABLE ALTERED: `user_screenshots`
+--------------------------------------------------------------------------------
+Purpose: 
+  a) Modified `file_path` to be NULLABLE (so drive-only screenshots without local files do not throw integrity constraint violation 1048).
+  b) Added `drive_file_id` to store the unique Google Drive file ID.
+  c) Added `thumbnail_url` to store Google Drive thumbnail preview links.
+  d) Added `web_view_link` to store Google Drive web view URL.
+
+SQL Commands to Run on Production:
+--------------------------------------------------------------------------------
+-- Step 2.1: Make file_path nullable
+ALTER TABLE `user_screenshots` 
+  MODIFY COLUMN `file_path` VARCHAR(255) NULL;
+
+-- Step 2.2: Add Google Drive storage columns (run each if not already present)
+ALTER TABLE `user_screenshots` 
+  ADD COLUMN `drive_file_id` VARCHAR(255) NULL AFTER `file_path`,
+  ADD COLUMN `thumbnail_url` TEXT NULL AFTER `drive_file_id`,
+  ADD COLUMN `web_view_link` TEXT NULL AFTER `thumbnail_url`;
+
+
+--------------------------------------------------------------------------------
+3. TABLE RENAMED & GENERALIZED: payroll_configs -> enterprise_configs
+--------------------------------------------------------------------------------
+Purpose:
+  Consolidated application-wide dynamic key-value settings (Pusher real-time keys,
+  AI Models & Providers configurations, desktop tracker releases, Google Drive storage keys,
+  payroll rules) into a single central table.
+
+SQL Commands to Run on Production:
+--------------------------------------------------------------------------------
+-- Step 3.1: Rename payroll_configs to enterprise_configs (safe, retains all existing payroll data)
+RENAME TABLE payroll_configs TO enterprise_configs;
+
+-- Step 3.2: Expand value column to TEXT so large JSON payloads and tokens are never truncated
+ALTER TABLE enterprise_configs 
+  MODIFY COLUMN `value` TEXT NOT NULL;
+
+-- Step 3.3: Seed Pusher Real-time Configuration keys (Project and Tracker)
+INSERT INTO enterprise_configs (`key`, `value`, created_at, updated_at) VALUES
+  ('pusher_project_app_id', '2213858', NOW(), NOW()),
+  ('pusher_project_key', 'YOUR_PUSHER_PROJECT_KEY', NOW(), NOW()),
+  ('pusher_project_secret', 'YOUR_PUSHER_PROJECT_SECRET', NOW(), NOW()),
+  ('pusher_project_cluster', 'ap1', NOW(), NOW()),
+  ('pusher_tracker_app_id', '', NOW(), NOW()),
+  ('pusher_tracker_key', '', NOW(), NOW()),
+  ('pusher_tracker_secret', '', NOW(), NOW()),
+  ('pusher_tracker_cluster', 'ap1', NOW(), NOW()),
+  ('ai_active_provider', 'openai', NOW(), NOW()),
+  ('ai_openai_model', 'gpt-4o', NOW(), NOW()),
+  ('ai_deepseek_model', 'deepseek-chat', NOW(), NOW()),
+  ('ai_claude_model', 'claude-3-7-sonnet-20250219', NOW(), NOW()),
+  ('tracker_latest_version', '1.0.0', NOW(), NOW())
+ON DUPLICATE KEY UPDATE updated_at = NOW();
+
+
+--------------------------------------------------------------------------------
+4. NEW TABLES CREATED: `ai_conversations` & `ai_messages`
+--------------------------------------------------------------------------------
+Purpose:
+  Stores conversation threads and chat message history for the Enterprise AI Assistant.
+  Matches the architecture of the ERP AI Chat Studio with support for tracking 
+  model used, role, and executed MySQL SQL queries.
+
+SQL Commands to Run on Production:
+--------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `ai_conversations` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `title` varchar(255) DEFAULT 'New Chat',
+  `provider` varchar(50) DEFAULT 'openai',
+  `model` varchar(100) DEFAULT 'gpt-4o',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ai_conv_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ai_messages` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `conversation_id` bigint(20) unsigned NOT NULL,
+  `role` enum('user','assistant','system') NOT NULL,
+  `content` longtext NOT NULL,
+  `queries` longtext DEFAULT NULL,
+  `model` varchar(100) DEFAULT NULL,
+  `tokens_used` int(11) DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ai_msg_conv` (`conversation_id`),
+  CONSTRAINT `fk_ai_messages_conv` FOREIGN KEY (`conversation_id`) REFERENCES `ai_conversations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+--------------------------------------------------------------------------------
+5. NEW DATABASE VIEWS CREATED (AI AGENT SECURITY & PRIVACY SANDBOX)
+--------------------------------------------------------------------------------
+Purpose:
+  These are NOT physical tables. They are SQL Views (virtual tables).
+  They allow the AI Agent to query enterprise data safely without exposing:
+  - User passwords or password_reset_tokens
+  - Two-factor authentication keys
+  - Personal confidential addresses or raw phone numbers
+  - Master table modification rights
+
+SQL Commands to Run on Production:
+--------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW ai_employees AS
+SELECT u.id, u.name, u.email, u.status, u.country, u.state, u.city,
+       COALESCE(u.hiring_date, STR_TO_DATE(u.joining_date, '%Y-%m-%d')) AS start_date,
+       u.leaving_date, u.is_online, u.last_active_at,
+       b.name AS branch, d.name AS department, g.name AS designation, r.name AS role
+FROM users u
+LEFT JOIN branches     b ON b.id = u.branch_id
+LEFT JOIN departments  d ON d.id = u.department_id
+LEFT JOIN designations g ON g.id = u.designation_id
+LEFT JOIN roles        r ON r.id = u.role_id
+WHERE u.deleted_at IS NULL;
+
+CREATE OR REPLACE VIEW ai_projects AS
+SELECT p.id, p.project_title, p.project_address, c.name AS client_name,
+       p.client_name_for_admin AS client_label, p.project_construction_type,
+       p.project_status, p.project_source, p.project_pricing, p.project_area,
+       p.project_floor_number, p.project_main_scope, p.budget_total,
+       p.deduction_amount, p.project_due_date, p.project_points, p.late,
+       p.created_at, p.updated_at
+FROM projects p
+LEFT JOIN clients c ON c.id = p.client_id
+WHERE p.deleted_at IS NULL AND p.preview_status = 'active';
+
+CREATE OR REPLACE VIEW ai_project_assignments AS
+SELECT m.id, m.project_id, p.project_title, p.project_status,
+       m.user_id, u.name AS employee, m.steps,
+       m.status AS assignment_status, m.started_at, m.completed_at,
+       CAST(m.points_gain AS DECIMAL(10,2)) AS points_gain, m.created_at
+FROM project_team_members m
+JOIN projects p ON p.id = m.project_id AND p.deleted_at IS NULL
+JOIN users    u ON u.id = m.user_id
+WHERE m.deleted_at IS NULL;
+
+CREATE OR REPLACE VIEW ai_attendance_days AS
+SELECT a.id, a.user_id, u.name AS employee, a.date, a.status, a.notes
+FROM user_attendances a
+JOIN users u ON u.id = a.user_id
+WHERE a.deleted_at IS NULL;
+
+CREATE OR REPLACE VIEW ai_leave_requests AS
+SELECT lr.id, lr.user_id, u.name AS employee, lt.name AS leave_type,
+       lr.start_date, lr.end_date, lr.total_days, lr.is_half_day,
+       lr.status, lr.approved_at, ap.name AS approved_by, lr.created_at
+FROM leave_requests lr
+JOIN users u        ON u.id  = lr.user_id
+JOIN leave_types lt ON lt.id = lr.leave_type_id
+LEFT JOIN users ap  ON ap.id = lr.approved_by
+WHERE lr.deleted_at IS NULL;
+
+CREATE OR REPLACE VIEW ai_leave_balances AS
+SELECT lb.id, lb.user_id, u.name AS employee, lt.name AS leave_type,
+       lb.year, lb.allocated, lb.used, lb.pending, lb.remaining
+FROM leave_balances lb
+JOIN users u        ON u.id  = lb.user_id
+JOIN leave_types lt ON lt.id = lb.leave_type_id;
+
+CREATE OR REPLACE VIEW ai_shift_schedule AS
+SELECT s.id, s.user_id, u.name AS employee, s.day, s.is_available,
+       sh.name AS shift_name, sh.start_time, sh.end_time
+FROM user_shift_shedules s
+JOIN users u ON u.id = s.user_id
+LEFT JOIN shifts sh ON sh.id = s.shift_id
+WHERE s.deleted_at IS NULL;
+
+CREATE OR REPLACE VIEW ai_holidays AS
+SELECT h.id, h.title, h.date, b.name AS branch
+FROM holidays h LEFT JOIN branches b ON b.id = h.branch_id;
+
+CREATE OR REPLACE VIEW ai_candidates AS
+SELECT id, name, position_applied, status, job_letter, job_letter_issue_date, created_at
+FROM candidates WHERE deleted_at IS NULL;
+
+================================================================================
+END OF DATABASE MODIFICATIONS
+================================================================================

@@ -1,0 +1,331 @@
+<?php 
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\MediaController;
+use App\Http\Controllers\ClientController;
+use App\Http\Controllers\BranchController;
+use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DesignationController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\CandidateController;
+use App\Http\Controllers\LegalPageController;
+use App\Http\Controllers\Api\EnterpriseTrackerAdminController;
+use App\Http\Controllers\Api\TrackingController;
+use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\UserShiftScheduleController;
+use App\Http\Controllers\UserAllowedIpController;
+use App\Http\Controllers\UserAttendanceController;
+use App\Http\Controllers\WorkScheduleController;
+use App\Http\Controllers\LeaveTypeController;
+use App\Http\Controllers\LeaveBalanceController;
+use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\SalaryPackageController;
+use App\Http\Controllers\TaxRuleController;
+use App\Http\Controllers\PenaltyController;
+use App\Http\Controllers\SalarySetupController;
+use App\Http\Controllers\SalarySheetController;
+use App\Http\Controllers\PayrollConfigController;
+use App\Http\Controllers\ContactController;
+use App\Http\Controllers\GoogleDriveSettingController;
+use App\Http\Controllers\EnterpriseSettingController;
+
+use Illuminate\Support\Facades\DB;
+
+
+/**
+ * Public Routes
+ */
+Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
+Route::post('/login', [LoginController::class, 'login'])->name('login.post');
+Route::match(['GET', 'POST'], '/logout', [LoginController::class, 'logout'])->name('logout');
+Route::post('/logout-post', [LoginController::class, 'logout'])->name('logout.post');
+Route::middleware(['auth'])->group(function () {
+
+    /** HomeController */
+    Route::get('/', [HomeController::class, 'Index'])->name('home.index');
+    /** UserController */
+    Route::get('/user', [UserController::class, 'Index'])->name('user.index');
+    
+    Route::post('/user/store', [UserController::class, 'Store'])->name('user.store');
+    Route::get('/user/view/{id}', [UserController::class, 'View'])->name('user.view');    
+    Route::put('/user/update/{id}', [UserController::class, 'Update'])->name('user.update');
+    Route::delete('/user/destroy/{id}', [UserController::class, 'Destroy'])->name('user.destroy');
+    Route::put('/user/column/update/{id}', [UserController::class, 'UserColumnUpdate'])->name('user.column.update');
+    Route::get('/user/profile/{id}', [UserController::class, 'Profile'])->name('user.profile');
+
+     /** MediaController */
+    Route::get('/media/{userId}', [MediaController::class, 'Index'])->name('media.index');
+    Route::post('/media/upload', [MediaController::class, 'Upload'])->name('media.upload');
+    Route::delete('/media/delete/{id}', [MediaController::class, 'Destroy'])->name('media.destroy');
+    Route::get('/storage-manager', [MediaController::class, 'StorageManager'])->name('storage-manager.index');
+    Route::post('/storage-manager/screenshots/cleanup', [MediaController::class, 'CleanSpaceScreenshot'])->name('storage-manager.screenshots.cleanup');
+    Route::get('/storage-manager/screenshots/preview', [MediaController::class, 'PreviewScreenshotCleanup'])->name('storage-manager.screenshots.preview');
+    Route::post('/storage-manager/storage-mode', [MediaController::class, 'UpdateStorageMode'])->name('storage-manager.storage-mode');
+    Route::get('/file-manager', fn () => redirect()->route('storage-manager.index'))->name('file-manager.index');
+    Route::post('/file-manager/clean-space/screeshot',[MediaController::class,'CleanSpaceScreenshot'])->name('file-manager.clean-space.screeshot');
+    Route::get('/file-manager/clean-space/screenshot/preview',[MediaController::class,'PreviewScreenshotCleanup'])->name('file-manager.clean-space.screenshot.preview');
+    
+    /** ClientController */
+    Route::get('/client', [ClientController::class, 'Index'])->name('client.index');
+    Route::post('/client/store', [ClientController::class, 'Store'])->name('client.store');
+    Route::get('/client/view/{id}', [ClientController::class, 'View'])->name('client.view');    
+    Route::put('/client/update/{id}', [ClientController::class, 'Update'])->name('client.update');
+    Route::delete('/client/destroy/{id}', [ClientController::class, 'Destroy'])->name('client.destroy');
+
+    /** BranchController */
+    Route::get('/branch', [BranchController::class, 'Index'])->name('branch.index');
+    Route::post('/branch/store', [BranchController::class, 'Store'])->name('branch.store');
+    Route::get('/branch/view/{id}', [BranchController::class, 'View'])->name('branch.view');    
+    Route::put('/branch/update/{id}', [BranchController::class, 'Update'])->name('branch.update');
+    Route::delete('/branch/destroy/{id}', [BranchController::class, 'Destroy'])->name('branch.destroy');
+
+    /** DepartmentController */
+    Route::get('/department', [DepartmentController::class, 'Index'])->name('department.index');
+    Route::post('/department/store', [DepartmentController::class, 'Store'])->name('department.store');
+    Route::get('/department/view/{id}', [DepartmentController::class, 'View'])->name('department.view');    
+    Route::put('/department/update/{id}', [DepartmentController::class, 'Update'])->name('department.update');
+    Route::delete('/department/destroy/{id}', [DepartmentController::class, 'Destroy'])->name('department.destroy');
+
+    /** DesignationController */
+    Route::get('/designation', [DesignationController::class, 'Index'])->name('designation.index');
+    Route::post('/designation/store', [DesignationController::class, 'Store'])->name('designation.store');
+    Route::get('/designation/view/{id}', [DesignationController::class, 'View'])->name('designation.view');
+    Route::put('/designation/update/{id}', [DesignationController::class, 'Update'])->name('designation.update');
+    Route::delete('/designation/destroy/{id}', [DesignationController::class, 'Destroy'])->name('designation.destroy');
+
+    /** ProjectController */
+    Route::get('/project', [ProjectController::class, 'Index'])->name('project.index');
+    Route::post('/project/store', [ProjectController::class, 'Store'])->name('project.store');
+    Route::get('/project/view/{id}', [ProjectController::class, 'View'])->name('project.view');
+    Route::put('/project/update/{id}', [ProjectController::class, 'Update'])->name('project.update');
+    Route::delete('/project/destroy/{id}', [ProjectController::class, 'Destroy'])->name('project.destroy');
+    Route::get('/project/{status}', [ProjectController::class, 'Status'])->name('project.status');
+    Route::get('/project/self/{status}', [ProjectController::class, 'SelfStatus'])->name('project.self.status');
+    Route::post('/project/status/{status}/data', [ProjectController::class, 'AgGridData'])->name('project.status.data');
+    Route::put('/project/column/update/{id}', [ProjectController::class, 'ProjectColumnUpdate'])->name('project.column.update');
+    Route::put('/project/bulk-status-update', [ProjectController::class, 'BulkUpdateStatus'])->name('project.bulkUpdateStatus');
+    Route::get('/project-report', [ProjectController::class, 'ProjectReport'])->name('project.report');
+    Route::get('/project-report/chart', [ProjectController::class, 'ProjectReportChart'])->name('project.report.chart');
+    Route::get('/project-count/chart', [ProjectController::class, 'ProjectCountChart'])->name('project.count.chart');
+
+    // Team Member 
+    Route::post('/project/team-member/join/{ProjectId}', [ProjectController::class, 'JoinProject'])->name('JoinProject');
+    Route::put('/project/team-member/update/{TeamMemberId}', [ProjectController::class, 'EditJoinProject'])->name('EditJoinProject');
+    Route::delete('/project/team-member/delete/{TeamMemberId}', [ProjectController::class, 'DeleteJoinProject'])->name('DeleteJoinProject');
+    Route::put('/project/team-member/score/{TeamMemberId}', [ProjectController::class, 'AddEditScore'])->name('AddEditScore');
+    Route::put('/project/{project}/team-members/scores', [ProjectController::class, 'BulkUpdateScores'])->name('project.bulkUpdateScores');
+
+    
+
+    // Role Routes
+    Route::get('/role', [RoleController::class, 'Index'])->name('role.index');
+    Route::post('/role/store', [RoleController::class, 'Store'])->name('role.store');
+    Route::get('/role/view/{id}', [RoleController::class, 'View'])->name('role.view');
+    Route::put('/role/update/{id}', [RoleController::class, 'Update'])->name('role.update');
+    Route::delete('/role/destroy/{id}', [RoleController::class, 'Destroy'])->name('role.destroy');
+
+    /** PermissionController */
+    Route::get('/permission', [PermissionController::class, 'Index'])->name('permission.index');
+    Route::post('/permission/store', [PermissionController::class, 'Store'])->name('permission.store');
+    Route::get('/permission/view/{id}', [PermissionController::class, 'View'])->name('permission.view');
+    Route::put('/permission/update/{id}', [PermissionController::class, 'Update'])->name('permission.update');
+    Route::delete('/permission/destroy/{id}', [PermissionController::class, 'Destroy'])->name('permission.destroy');
+
+    /** CandidateController */
+    Route::get('/application/candidates', [CandidateController::class, 'Index'])->name('application.index');
+    Route::put('/application/candidates/{id}', [CandidateController::class, 'GenerateJobLetter'])->name('generate.jobletter');
+    Route::put('/application/stats/{id}', [CandidateController::class, 'Stats'])->name('job_letter.stats');
+    Route::delete('/application/destroy/{id}', [CandidateController::class, 'Destroy'])->name('candidate.destroy');
+
+    Route::get('/privacy-policy', [LegalPageController::class, 'privacy'])
+        ->name('privacy.policy');
+
+    Route::get('/terms-conditions', [LegalPageController::class, 'terms'])
+        ->name('terms.conditions');
+        
+    Route::get('/user-tracking', [TrackingController::class, 'index'])->name('user.tracking');
+    Route::get('/last-screenshots', [TrackingController::class, 'lastScreenshots'])->name('user.last-screenshots');
+    Route::get('/my-activity/{id?}', [TrackingController::class, 'myActivity'])->name('my-activity');
+    Route::get('/user-activity/{id?}', [TrackingController::class, 'userActivity'])->name('user.activity');
+
+    /** Enterprise Tracker v3 (Ably Live + WebRTC Screen/Voice + Notifications + Queue + Safe Updater) */
+    Route::get('/tracker/machines', [EnterpriseTrackerAdminController::class, 'machinesPage'])->name('tracker.machines');
+    Route::get('/tracker/notifications', [EnterpriseTrackerAdminController::class, 'notificationsPage'])->name('tracker.notifications');
+    Route::get('/tracker/queue-logs', [EnterpriseTrackerAdminController::class, 'queueLogsPage'])->name('tracker.queue-logs');
+
+    Route::prefix('tracker-api')->group(function () {
+        Route::get('/bootstrap', [EnterpriseTrackerAdminController::class, 'bootstrap']);
+        Route::get('/ably-token', [EnterpriseTrackerAdminController::class, 'ablyToken']);
+        Route::patch('/users/{user}', [EnterpriseTrackerAdminController::class, 'updateUserPolicy']);
+        Route::post('/machines/assign', [EnterpriseTrackerAdminController::class, 'assignMachine']);
+        Route::post('/machines/{machineId}/unassign', [EnterpriseTrackerAdminController::class, 'unassignMachine']);
+        Route::post('/remote-command', [EnterpriseTrackerAdminController::class, 'remoteCommand']);
+        Route::post('/settings', [EnterpriseTrackerAdminController::class, 'updateTrackerSettings']);
+        Route::post('/screenshots/delete', [EnterpriseTrackerAdminController::class, 'deleteScreenshots']);
+        Route::post('/notifications', [EnterpriseTrackerAdminController::class, 'storeNotification']);
+        Route::delete('/notifications/{notification}', [EnterpriseTrackerAdminController::class, 'destroyNotification']);
+        Route::post('/notifications/purge', [EnterpriseTrackerAdminController::class, 'purgeNotifications']);
+        Route::post('/queue-logs/{command}/cancel', [EnterpriseTrackerAdminController::class, 'cancelQueuedCommand']);
+        Route::post('/queue-logs/delete', [EnterpriseTrackerAdminController::class, 'deleteQueuedCommands']);
+        Route::post('/releases', [EnterpriseTrackerAdminController::class, 'storeRelease']);
+        Route::post('/releases/upload-chunk', [EnterpriseTrackerAdminController::class, 'uploadReleaseChunk']);
+        Route::post('/releases/push', [EnterpriseTrackerAdminController::class, 'pushReleaseUpdate']);
+        Route::delete('/releases/{release}', [EnterpriseTrackerAdminController::class, 'deleteRelease']);
+    });
+
+    /** Work Schedule Routes */
+    Route::get('/schedule', [WorkScheduleController::class, 'Index'])->name('work-schedule.index');
+    
+    // Shifts
+    Route::get('/schedule/shifts', [ShiftController::class, 'Index'])->name('shifts.index');
+    Route::post('/schedule/shifts/store', [ShiftController::class, 'Store'])->name('shifts.store');
+    Route::put('/schedule/shifts/update/{id}', [ShiftController::class, 'Update'])->name('shifts.update');
+    Route::delete('/schedule/shifts/destroy/{id}', [ShiftController::class, 'Destroy'])->name('shifts.destroy');
+
+    // User Schedules
+    Route::get('/schedule/users-schedules', [UserShiftScheduleController::class, 'Index'])->name('users-schedules.index');
+    Route::get('/schedule/my-schedule', [UserShiftScheduleController::class, 'MySchedule'])->name('my-schedule.index');
+    Route::post('/schedule/users-schedules/store', [UserShiftScheduleController::class, 'Store'])->name('users-schedules.store');
+    Route::post('/schedule/users-schedules/bulk-store', [UserShiftScheduleController::class, 'BulkStore'])->name('users-schedules.bulk-store');
+    Route::get('/schedule/users-schedules/available-users', [UserShiftScheduleController::class, 'getAvailableUsers'])->name('users-schedules.available');
+    Route::delete('/schedule/users-schedules/bulk-destroy', [UserShiftScheduleController::class, 'BulkDestroy'])->name('users-schedules.bulk-destroy');
+    Route::delete('/schedule/users-schedules/destroy/{id}', [UserShiftScheduleController::class, 'Destroy'])->name('users-schedules.destroy');
+
+
+    // User Attendance
+    Route::get('/schedule/my-attendance', [UserAttendanceController::class, 'MyAttendance'])->name('my-attendance.index');
+    Route::get('/schedule/users-attendance', [UserAttendanceController::class, 'Index'])->name('users-attendance.index');
+    Route::post('/schedule/users-attendance/store', [UserAttendanceController::class, 'Store'])->name('users-attendance.store');
+    Route::put('/schedule/users-attendance/update/{id}', [UserAttendanceController::class, 'Update'])->name('users-attendance.update');
+    Route::post('/schedule/users-attendance/toggle-ip-restriction', [UserAttendanceController::class, 'ToggleIpRestriction'])->name('users-attendance.toggle-ip-restriction');
+    Route::get('/get-current-ip', [UserAttendanceController::class, 'GetCurrentIp'])->name('get-current-ip');
+    Route::get('/get-today-attendance', [UserAttendanceController::class, 'GetTodayAttendance'])->name('get-today-attendance');
+    Route::delete('/schedule/users-attendance/destroy/{id}', [UserAttendanceController::class, 'Destroy'])->name('users-attendance.destroy');
+
+    /** Leave Management Routes */
+    // Leave Types
+    Route::get('/leave/types', [LeaveTypeController::class, 'Index'])->name('leave-types.index');
+    Route::post('/leave/types/store', [LeaveTypeController::class, 'Store'])->name('leave-types.store');
+    Route::put('/leave/types/update/{id}', [LeaveTypeController::class, 'Update'])->name('leave-types.update');
+    Route::delete('/leave/types/destroy/{id}', [LeaveTypeController::class, 'Destroy'])->name('leave-types.destroy');
+    Route::delete('/leave/types/bulk-destroy', [LeaveTypeController::class, 'BulkDestroy'])->name('leave-types.bulk-destroy');
+
+    // Leave Balances
+    Route::get('/leave/balances', [LeaveBalanceController::class, 'Index'])->name('leave-balances.index');
+    Route::post('/leave/balances/store', [LeaveBalanceController::class, 'Store'])->name('leave-balances.store');
+    Route::post('/leave/balances/bulk-store', [LeaveBalanceController::class, 'BulkStore'])->name('leave-balances.bulk-store');
+    Route::put('/leave/balances/update/{id}', [LeaveBalanceController::class, 'Update'])->name('leave-balances.update');
+    Route::delete('/leave/balances/destroy/{id}', [LeaveBalanceController::class, 'Destroy'])->name('leave-balances.destroy');
+    Route::delete('/leave/balances/bulk-destroy', [LeaveBalanceController::class, 'BulkDestroy'])->name('leave-balances.bulk-destroy');
+
+    // Leave Requests
+    Route::get('/leave/requests', [LeaveRequestController::class, 'Index'])->name('leave-requests.index');
+    Route::post('/leave/requests/store', [LeaveRequestController::class, 'Store'])->name('leave-requests.store');
+    Route::put('/leave/requests/update/{id}', [LeaveRequestController::class, 'Update'])->name('leave-requests.update');
+    Route::delete('/leave/requests/destroy/{id}', [LeaveRequestController::class, 'Destroy'])->name('leave-requests.destroy');
+    Route::post('/leave/requests/status/{id}', [LeaveRequestController::class, 'UpdateStatus'])->name('leave-requests.status');
+    Route::delete('/leave/requests/bulk-destroy', [LeaveRequestController::class, 'BulkDestroy'])->name('leave-requests.bulk-destroy');
+
+    // Holidays
+    Route::get('/leave/holidays', [HolidayController::class, 'Index'])->name('holidays.index');
+    Route::post('/leave/holidays/store', [HolidayController::class, 'Store'])->name('holidays.store');
+    Route::put('/leave/holidays/update/{id}', [HolidayController::class, 'Update'])->name('holidays.update');
+    Route::delete('/leave/holidays/destroy/{id}', [HolidayController::class, 'Destroy'])->name('holidays.destroy');
+    Route::delete('/leave/holidays/bulk-destroy', [HolidayController::class, 'BulkDestroy'])->name('holidays.bulk-destroy');
+
+    // Personal Leave Management
+    Route::get('/my-leave-balances', [LeaveBalanceController::class, 'MyBalances'])->name('my-leave-balances.index');
+    Route::get('/my-leave-requests', [LeaveRequestController::class, 'MyRequests'])->name('my-leave-requests.index');
+
+    /** Payroll Management Routes */
+    // Salary Setup (Assignments)
+    Route::get('/payroll/salary-setup', [SalarySetupController::class, 'index'])->name('salary-setup.index');
+    Route::post('/payroll/salary-setup/store', [SalarySetupController::class, 'store'])->name('salary-setup.store');
+    Route::post('/payroll/salary-setup/bulk-store', [SalarySetupController::class, 'bulkStore'])->name('salary-setup.bulk-store');
+    Route::put('/payroll/salary-setup/update/{id}', [SalarySetupController::class, 'update'])->name('salary-setup.update');
+    Route::delete('/payroll/salary-setup/destroy/{id}', [SalarySetupController::class, 'destroy'])->name('salary-setup.destroy');
+    Route::delete('/payroll/salary-setup/bulk-destroy', [SalarySetupController::class, 'bulkDestroy'])->name('salary-setup.bulk-destroy');
+
+    // Salary Sheets & Payments
+    Route::get('/payroll/salary-sheets', [SalarySheetController::class, 'index'])->name('salary-sheets.index');
+    Route::post('/payroll/salary-sheets/pay', [SalarySheetController::class, 'processPayment'])->name('salary-sheets.pay');
+    Route::post('/payroll/salary-sheets/unpay', [SalarySheetController::class, 'unpayPayment'])->name('salary-sheets.unpay');
+    Route::post('/payroll/salary-sheets/shifts', [SalarySheetController::class, 'saveMonthlyShifts'])->name('salary-sheets.shifts.save');
+    Route::post('/payroll/salary-sheets/update-user-package', [SalarySheetController::class, 'updateUserPackage'])->name('salary.update-user-package');
+    Route::post('/payroll/salary-sheets/store-and-assign-package', [SalarySheetController::class, 'storeAndAssignPackage'])->name('salary.store-and-assign-package');
+    Route::post('/payroll/salary-sheets/snapshots/store', [SalarySheetController::class, 'storeSnapshot'])->name('salary-sheets.snapshots.store');
+    Route::get('/payroll/salary-sheets/snapshots', [SalarySheetController::class, 'getSnapshots'])->name('salary-sheets.snapshots.index');
+    Route::delete('/payroll/salary-sheets/snapshots/destroy/{id}', [SalarySheetController::class, 'destroySnapshot'])->name('salary-sheets.snapshots.destroy');
+    Route::delete('/payroll/salary-sheets/snapshots/bulk-destroy', [SalarySheetController::class, 'bulkDestroySnapshots'])->name('salary-sheets.snapshots.bulk-destroy');
+    Route::get('/payroll/final-sheets', [SalarySheetController::class, 'snapshotArchive'])->name('payroll.final-sheets.index');
+    Route::get('/payroll/my-payroll', [SalarySheetController::class, 'myPayroll'])->name('my-payroll.index');
+    Route::post('/payroll/config/update', [PayrollConfigController::class, 'update'])->name('payroll.config.update');
+
+    // Tax Management
+    Route::get('/payroll/tax-management', [TaxRuleController::class, 'index'])->name('tax-management.index');
+    Route::post('/payroll/tax-management/store', [TaxRuleController::class, 'store'])->name('tax-management.store');
+    Route::put('/payroll/tax-management/update/{id}', [TaxRuleController::class, 'update'])->name('tax-management.update');
+    Route::delete('/payroll/tax-management/destroy/{id}', [TaxRuleController::class, 'destroy'])->name('tax-management.destroy');
+    Route::delete('/payroll/tax-management/bulk-destroy', [TaxRuleController::class, 'bulkDestroy'])->name('tax-management.bulk-destroy');
+
+    // Salary Packages
+    Route::get('/payroll/salary-packages', [SalaryPackageController::class, 'index'])->name('salary-packages.index');
+    Route::post('/payroll/salary-packages/store', [SalaryPackageController::class, 'store'])->name('salary-packages.store');
+    Route::put('/payroll/salary-packages/update/{id}', [SalaryPackageController::class, 'update'])->name('salary-packages.update');
+    Route::delete('/payroll/salary-packages/destroy/{id}', [SalaryPackageController::class, 'destroy'])->name('salary-packages.destroy');
+    Route::delete('/payroll/salary-packages/bulk-destroy', [SalaryPackageController::class, 'bulkDestroy'])->name('salary-packages.bulk-destroy');
+
+    // Penalty Management
+    Route::get('/payroll/penalty-management', [PenaltyController::class, 'index'])->name('penalty-management.index');
+    Route::post('/payroll/penalty-management/store', [PenaltyController::class, 'store'])->name('penalty-management.store');
+    Route::put('/payroll/penalty-management/update/{id}', [PenaltyController::class, 'update'])->name('penalty-management.update');
+    Route::delete('/payroll/penalty-management/destroy/{id}', [PenaltyController::class, 'destroy'])->name('penalty-management.destroy');
+    Route::delete('/payroll/penalty-management/bulk-destroy', [PenaltyController::class, 'bulkDestroy'])->name('penalty-management.bulk-destroy');
+
+    // Contact
+    Route::get('/contact', [ContactController::class, 'Index'])->name('contact.index');
+    Route::post('/contact/mark-as-read/{id}', [ContactController::class, 'MarkAsRead'])->name('contact.markAsRead');
+    Route::delete('/contact/destroy/{id}', [ContactController::class, 'Destroy'])->name('contact.destroy');
+
+    // Standalone AI Assistant
+    Route::get('/ai-assistant', [\App\Http\Controllers\AiAssistantController::class, 'index'])->name('ai-assistant.index');
+    Route::post('/ai-assistant/ask', [\App\Http\Controllers\AiAssistantController::class, 'ask'])->name('ai-assistant.ask');
+    Route::get('/ai-assistant/conversations', [\App\Http\Controllers\AiAssistantController::class, 'getConversations'])->name('ai-assistant.conversations');
+    Route::get('/ai-assistant/messages/{id}', [\App\Http\Controllers\AiAssistantController::class, 'getMessages'])->name('ai-assistant.messages');
+    Route::delete('/ai-assistant/conversations/{id}', [\App\Http\Controllers\AiAssistantController::class, 'deleteConversation'])->name('ai-assistant.conversations.delete');
+    Route::post('/ai-assistant/conversations/clear', [\App\Http\Controllers\AiAssistantController::class, 'clearAllConversations'])->name('ai-assistant.conversations.clear');
+
+    // System Settings & Configurations (Strictly requires 'V/U Config' permission)
+    Route::middleware('permission.config')->group(function () {
+        // Google Drive Cloud Storage Settings
+        Route::get('/settings/google-drive', [GoogleDriveSettingController::class, 'index'])->name('settings.google-drive.index');
+
+        // General & Real-time Pusher Settings
+        Route::get('/settings/realtime-pusher', [EnterpriseSettingController::class, 'index'])->name('settings.pusher.index');
+        Route::get('/settings/api/pusher', [EnterpriseSettingController::class, 'getPusherSettings'])->name('settings.pusher.get');
+        Route::post('/settings/api/pusher/update', [EnterpriseSettingController::class, 'updatePusherSettings'])->name('settings.pusher.update');
+        Route::post('/settings/api/pusher/test', [EnterpriseSettingController::class, 'testPusherConnection'])->name('settings.pusher.test');
+
+        // AI Models Integration Settings
+        Route::get('/settings/ai-models', [\App\Http\Controllers\AiAssistantController::class, 'settingsIndex'])->name('settings.ai-models.index');
+        Route::post('/settings/ai-models/update', [\App\Http\Controllers\AiAssistantController::class, 'updateSettings'])->name('settings.ai-models.update');
+        Route::post('/settings/ai-models/test', [\App\Http\Controllers\AiAssistantController::class, 'testProvider'])->name('settings.ai-models.test');
+
+        // Desktop Tracker App Release & Update Management
+        Route::get('/settings/tracker-release', [\App\Http\Controllers\TrackerReleaseController::class, 'index'])->name('settings.tracker-release.index');
+        Route::post('/settings/tracker-release/upload', [\App\Http\Controllers\TrackerReleaseController::class, 'upload'])->name('settings.tracker-release.upload');
+    });
+
+    
+
+});
+
+
+Route::get('/job/apply',[CandidateController::class, 'applicationForm'])->name('application.form');
+Route::post('/job/apply',[CandidateController::class, 'submitApplicationForm'])->name('submit.application.form');

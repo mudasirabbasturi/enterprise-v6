@@ -1,0 +1,374 @@
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { Card, Row, Col, Badge, Tag, Input, Select, Button, Space, Empty, Tooltip, Spin, notification } from "antd";
+import {
+  SearchOutlined,
+  CameraOutlined,
+  VideoCameraOutlined,
+  ReloadOutlined,
+  PhoneOutlined,
+  DesktopOutlined,
+  EyeInvisibleOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import { useTrackerRealtime } from "@component/Tracker/TrackerRealtimeContext";
+import ScreenshotLightbox from "@component/Tracker/ScreenshotLightbox";
+
+dayjs.extend(relativeTime);
+
+const PRESENCE_META = {
+  online: { label: "ONLINE", color: "green" },
+  idle: { label: "IDLE", color: "orange" },
+  break: { label: "ON BREAK", color: "blue" },
+  offline: { label: "OFFLINE", color: "gray" },
+};
+
+const LastScreenshots = () => {
+  const {
+    users,
+    screenshots,
+    latestScreenshotByUser,
+    captureScreenshotNow,
+    refreshData,
+    deleteScreenshots,
+    openLiveView,
+    startVoiceCall,
+    trackerSettings,
+    setSettingsModalOpen,
+  } = useTrackerRealtime();
+
+  const [api, contextHolder] = notification.useNotification();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxUserId, setLightboxUserId] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [capturingUsers, setCapturingUsers] = useState({});
+  const [refreshing, setRefreshing] = useState(false);
+  const [deletingShot, setDeletingShot] = useState(false);
+  const captureTimersRef = useRef({});
+
+  useEffect(() => {
+    return () => {
+      Object.values(captureTimersRef.current).forEach((t) => clearTimeout(t));
+      captureTimersRef.current = {};
+    };
+  }, []);
+
+  useEffect(() => {
+    const activeEntries = Object.entries(capturingUsers);
+    if (activeEntries.length === 0) return;
+
+    const completed = [];
+    for (const [uidStr, info] of activeEntries) {
+      const latest = latestScreenshotByUser[Number(uidStr)] || latestScreenshotByUser[uidStr];
+      if (latest?.id && latest.id !== info.prevShotId) {
+        completed.push({ uid: uidStr, userName: info.userName || latest.userName });
+      }
+    }
+
+    if (completed.length > 0) {
+      setCapturingUsers((prev) => {
+        const next = { ...prev };
+        for (const item of completed) {
+          delete next[item.uid];
+          if (captureTimersRef.current[item.uid]) {
+            clearTimeout(captureTimersRef.current[item.uid]);
+            delete captureTimersRef.current[item.uid];
+          }
+          api.success({
+            key: `cap-${item.uid}`,
+            message: "Screenshot Captured!",
+            description: `New live screenshot received from ${item.userName}.`,
+            duration: 4,
+          });
+        }
+        return next;
+      });
+    }
+  }, [latestScreenshotByUser, capturingUsers, api]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (statusFilter !== "all" && u.presence !== statusFilter) return false;
+      if (q && !u.name.toLowerCase().includes(q) && !u.currentApp.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [users, search, statusFilter]);
+
+  const lightboxShots = useMemo(
+    () => (lightboxUserId ? screenshots.filter((s) => s.userId === lightboxUserId) : []),
+    [screenshots, lightboxUserId]
+  );
+
+  const handleCapture = async (user) => {
+    if (capturingUsers[user.id]) return;
+
+    const prevShotId = latestScreenshotByUser[user.id]?.id || null;
+    setCapturingUsers((prev) => ({
+      ...prev,
+      [user.id]: { prevShotId, userName: user.name, startedAt: Date.now() },
+    }));
+
+    const res = await captureScreenshotNow(user.id);
+    if (!res.ok) {
+      setCapturingUsers((prev) => {
+        const next = { ...prev };
+        delete next[user.id];
+        return next;
+      });
+      api.error({
+        message: "Capture Unavailable",
+        description: res.reason || "Tracker machine is not reachable.",
+      });
+      return;
+    }
+
+    api.info({
+      key: `cap-${user.id}`,
+      message: "Capturing Screenshot...",
+      description: `Capture signal sent to ${user.name} (${user.machineId}). Waiting for upload...`,
+      duration: 6,
+    });
+
+    // Fallback refresh in case Ably event was missed, plus 20s safety timeout
+    setTimeout(() => {
+      refreshData();
+    }, 4500);
+
+    if (captureTimersRef.current[user.id]) {
+      clearTimeout(captureTimersRef.current[user.id]);
+    }
+    captureTimersRef.current[user.id] = setTimeout(() => {
+      setCapturingUsers((prev) => {
+        if (!prev[user.id]) return prev;
+        const next = { ...prev };
+        delete next[user.id];
+        return next;
+      });
+      refreshData();
+    }, 20000);
+  };
+
+  const handleRefreshNow = async () => {
+    setRefreshing(true);
+    try {
+      await refreshData();
+      api.success({
+        message: "Refreshed",
+        description: "Latest employee screenshots and online statuses synced.",
+        duration: 2.5,
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: 12 }}>
+      {contextHolder}
+      <Card style={{ borderRadius: 12 }} styles={{ body: { padding: "14px 18px" } }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <Space align="center">
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Instant Monitor</h2>
+              <Tag color="green">Live Ably Presence ({trackerSettings.screenshotInterval}s interval)</Tag>
+            </Space>
+            <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+              Click any screenshot to open the fullscreen viewer with Next / Previous navigation.
+            </div>
+          </div>
+          <Space wrap>
+            <Button icon={<SettingOutlined />} onClick={() => setSettingsModalOpen(true)}>
+              Tracker Settings
+            </Button>
+            <Button icon={<ReloadOutlined />} loading={refreshing} onClick={handleRefreshNow}>
+              Refresh Now
+            </Button>
+          </Space>
+        </div>
+
+        <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <Input
+            prefix={<SearchOutlined style={{ color: "#94a3b8" }} />}
+            placeholder="Search employee or active app..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+            style={{ width: 250 }}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 150 }}
+            options={[
+              { label: "All Statuses", value: "all" },
+              { label: "Online", value: "online" },
+              { label: "Idle", value: "idle" },
+              { label: "On Break", value: "break" },
+              { label: "Offline", value: "offline" },
+            ]}
+          />
+        </div>
+      </Card>
+
+      {filteredUsers.length === 0 ? (
+        <Card style={{ borderRadius: 12, padding: 40 }}>
+          <Empty description="No matching employees found" />
+        </Card>
+      ) : (
+        <Row gutter={[16, 16]}>
+          {filteredUsers.map((user) => {
+            const shot = latestScreenshotByUser[user.id];
+            const meta = PRESENCE_META[user.presence] || PRESENCE_META.offline;
+            const isOnline = user.runnerStatus === "active_socket";
+            const isCapturing = Boolean(capturingUsers[user.id]);
+
+            return (
+              <Col key={user.id} xs={24} sm={12} md={8} lg={6}>
+                <Badge.Ribbon text={meta.label} color={meta.color}>
+                  <Card
+                    hoverable
+                    style={{ borderRadius: 12, overflow: "hidden" }}
+                    styles={{ body: { padding: 12 } }}
+                    cover={
+                      <div style={{ position: "relative", height: 165, background: "#0f172a", overflow: "hidden" }}>
+                        {shot ? (
+                          <div
+                            onClick={() => {
+                              setLightboxUserId(user.id);
+                              setLightboxIndex(0);
+                              setLightboxOpen(true);
+                            }}
+                            style={{ width: "100%", height: "100%", cursor: "pointer" }}
+                          >
+                            <img
+                              src={shot.imageUrl}
+                              alt={user.name}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                filter: shot.blurred ? "blur(8px)" : "none",
+                              }}
+                            />
+                            {shot.blurred && (
+                              <Tag icon={<EyeInvisibleOutlined />} color="rgba(15,23,42,0.8)" style={{ position: "absolute", bottom: 8, left: 8, margin: 0 }}>
+                                Blurred
+                              </Tag>
+                            )}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              height: "100%",
+                              color: "#64748b",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexDirection: "column",
+                              gap: 6,
+                            }}
+                          >
+                            <DesktopOutlined style={{ fontSize: 24 }} />
+                            <span style={{ fontSize: 12 }}>No screenshot yet</span>
+                          </div>
+                        )}
+                        {isCapturing && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              background: "rgba(15, 23, 42, 0.65)",
+                              backdropFilter: "blur(2px)",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: 8,
+                              color: "#ffffff",
+                              zIndex: 2,
+                            }}
+                          >
+                            <Spin />
+                            <span style={{ fontSize: 12, fontWeight: 600 }}>Capturing live screenshot...</span>
+                          </div>
+                        )}
+                      </div>
+                    }
+                  >
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div>
+                    <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8 }}>
+                      {user.department} · {user.machineId || "No PC paired"}
+                    </div>
+                    <div style={{ fontSize: 11, color: "#475569", marginBottom: 10 }}>
+                      App: <strong>{user.currentApp}</strong> · {shot?.capturedAt ? dayjs(shot.capturedAt).fromNow() : "—"}
+                    </div>
+                    <Space size={6} wrap>
+                      <Tooltip title={isCapturing ? "Capturing..." : "Capture Screenshot Now"}>
+                        <Button
+                          size="small"
+                          type={isCapturing ? "primary" : "default"}
+                          icon={<CameraOutlined />}
+                          loading={isCapturing}
+                          disabled={!isOnline}
+                          onClick={() => handleCapture(user)}
+                        >
+                          {isCapturing ? "Capturing" : null}
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title="Live Screen (P2P WebRTC)">
+                        <Button size="small" type="primary" ghost icon={<VideoCameraOutlined />} disabled={!isOnline} onClick={() => openLiveView(user)}>
+                          Live
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title="Direct Voice Talk">
+                        <Button
+                          size="small"
+                          style={isOnline ? { background: "#16a34a", borderColor: "#16a34a", color: "#fff" } : undefined}
+                          icon={<PhoneOutlined />}
+                          disabled={!isOnline}
+                          onClick={() => startVoiceCall(user)}
+                        >
+                          Talk
+                        </Button>
+                      </Tooltip>
+                    </Space>
+                  </Card>
+                </Badge.Ribbon>
+              </Col>
+            );
+          })}
+        </Row>
+      )}
+
+      <ScreenshotLightbox
+        open={lightboxOpen}
+        screenshots={lightboxShots}
+        index={lightboxIndex}
+        onClose={() => setLightboxOpen(false)}
+        onIndexChange={setLightboxIndex}
+        deleting={deletingShot}
+        onDelete={async (id) => {
+          setDeletingShot(true);
+          try {
+            const res = await deleteScreenshots([id]);
+            api.success({
+              message: "Screenshot Deleted",
+              description: `Removed from database${res?.deleted_drive ? " & Google Drive" : ""}${res?.deleted_local ? " & local folder" : ""}.`,
+            });
+            if (lightboxShots.length <= 1) setLightboxOpen(false);
+          } catch (err) {
+            api.error({ message: "Delete Failed", description: err.response?.data?.message || err.message });
+          } finally {
+            setDeletingShot(false);
+          }
+        }}
+      />
+    </div>
+  );
+};
+
+export default LastScreenshots;
