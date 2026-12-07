@@ -114,18 +114,6 @@ const InstalledMachinesPage = () => {
               options={users.map((u) => ({ label: `${u.name} (${u.department})`, value: u.id }))}
             />
           </div>
-          <div>
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>Tracker UI Mode</div>
-            <Select
-              style={{ width: "100%" }}
-              value={assignUiMode}
-              onChange={setAssignUiMode}
-              options={[
-                { label: "Visible Full-Window UI", value: "with_ui" },
-                { label: "Hidden / Silent Background Mode", value: "silent" },
-              ]}
-            />
-          </div>
           <Space>
             <Switch checked={assignAutoLogin} onChange={setAssignAutoLogin} />
             <span>Queue automatic Remote Login on next standby poll</span>

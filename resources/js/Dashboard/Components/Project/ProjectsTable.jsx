@@ -36,6 +36,7 @@ import {
   FileExcelOutlined,
   CommentOutlined
 } from "@ant-design/icons";
+import RichCellPreviewEditor from "./RichCellPreviewEditor";
 
 
 const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
@@ -138,11 +139,11 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
           if (left === 0) color = "red";
           else if (left < total / 2) color = "orange";
           return (
-            <span style={{ fontWeight: 600 }}>
+            <span style={{ fontWeight: 600, paddingLeft: 10, display: "inline-flex", alignItems: "center", gap: 4 }}>
               {total}
-              <span style={{ color: "#555" }}> | </span>
-              <span style={{ color: "#007bff" }}>Used: {used}</span>
-              <span style={{ color }}>{` / Left: ${left}`}</span>
+              <span style={{ color: "#94a3b8" }}>|</span>
+              <span style={{ color: "#1677ff" }}>Used: {used}</span>
+              <span style={{ color }}>{`/ Left: ${left}`}</span>
             </span>
           );
         },
@@ -898,26 +899,113 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
     }
   };
 
+  const enhancedColDefs = useMemo(() => {
+    const NON_EDITABLE_FIELDS = new Set(["actions", "teams", "client.notes", "final_Price"]);
+
+    const isInlineEditable = (col) => {
+      if (!col) return false;
+      if (NON_EDITABLE_FIELDS.has(col.field)) return false;
+      if (col.headerName === "Mask Client Name") return false;
+      if (col.field === "project_points" && Number(user?.role_id) !== 1) return false;
+      return Boolean(col.field);
+    };
+
+    const isPreviewable = (col) => {
+      if (!col || !col.field) return false;
+      if (col.field === "actions" || col.field === "teams" || col.field === "project_points") return false;
+      return true;
+    };
+
+    const openEditColumnModal = (payload) => {
+      showDrawer("EditColumn", payload);
+    };
+
+    return colDefs.map((col) => {
+      const canEdit = isInlineEditable(col);
+      const canPreview = isPreviewable(col);
+
+      const nextCol = { ...col };
+
+      // 1. Double-click opens AG Grid Popup Viewer with proper Rich HTML rendering
+      if (canPreview) {
+        nextCol.editable = true;
+        nextCol.cellEditor = RichCellPreviewEditor;
+        nextCol.cellEditorPopup = true;
+        nextCol.cellEditorPopupPosition = "over";
+        nextCol.cellEditorParams = {
+          canInlineEdit: canEdit,
+          onOpenEditModal: openEditColumnModal,
+        };
+      }
+
+      // 2. Top-left hover pencil icon -> single-click opens centered EditColumn Modal
+      if (canEdit) {
+        if (col.cellRenderer === "agGroupCellRenderer" && col.cellRendererParams?.innerRenderer) {
+          const origInner = col.cellRendererParams.innerRenderer;
+          nextCol.cellRendererParams = {
+            ...col.cellRendererParams,
+            innerRenderer: (params) => (
+              <div className="project-editable-cell">
+                <button
+                  type="button"
+                  className="project-cell-edit-btn"
+                  title={`Edit ${col.headerName || col.field}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEditColumnModal({
+                      ...params.data,
+                      field: col.field,
+                      value: params.value,
+                      id: params.data?.id,
+                    });
+                  }}
+                >
+                  <EditOutlined style={{ fontSize: 10 }} />
+                </button>
+                {origInner(params)}
+              </div>
+            ),
+          };
+        } else {
+          const origRenderer = col.cellRenderer;
+          nextCol.cellRenderer = (params) => {
+            if (!params?.data) return null;
+            const content =
+              typeof origRenderer === "function"
+                ? origRenderer(params)
+                : params.valueFormatted ?? params.value;
+            return (
+              <div className="project-editable-cell">
+                <button
+                  type="button"
+                  className="project-cell-edit-btn"
+                  title={`Edit ${col.headerName || col.field}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEditColumnModal({
+                      ...params.data,
+                      field: col.field,
+                      value: params.value,
+                      id: params.data?.id,
+                    });
+                  }}
+                >
+                  <EditOutlined style={{ fontSize: 10 }} />
+                </button>
+                <span className="project-editable-cell-content">{content}</span>
+              </div>
+            );
+          };
+        }
+      }
+
+      return nextCol;
+    });
+  }, [colDefs, user?.role_id, showDrawer]);
+
   const gridOptions = {
     masterDetail: true,
     detailRowAutoHeight: true,
-    onCellDoubleClicked: (params) => {
-      if (
-        params.colDef.field === "actions" ||
-        params.colDef.field === "teams" ||
-        params.colDef.field === "client.notes" ||
-        params.colDef.field === "final_Price" ||
-        params.colDef.headerName === "Mask Client Name" ||
-        (params.colDef.field === "project_points" && user.role_id !== 1)
-      )
-        return;
-      showDrawer("EditColumn", {
-        ...params.data,
-        field: params.colDef.field,
-        value: params.value,
-        id: params.data.id,
-      });
-    },
   };
 
   const DetailCellRenderer = (props) => {
@@ -934,17 +1022,25 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
     const [loading, setLoading] = useState(false);
     const [members, setMembers] = useState(displayMembers);
     const totalPoints = Number(data?.project_points ?? 0);
-    const usedPoints = isSuperAdmin
-      ? projectMembers.reduce((sum, m) => sum + Number(m.points_gain || 0), 0)
-      : (currentUserMember ? Number(currentUserMember.points_gain || 0) : 0);
-    const leftPoints = Math.max(0, totalPoints - usedPoints);
+    const usedPoints = members.reduce(
+      (sum, m) => sum + Number(m.points_gain || 0),
+      0
+    );
+    const leftPoints = totalPoints - usedPoints;
+    const isOverLimit = usedPoints > totalPoints;
 
     const handleChange = (id, value) => {
       if (!isSuperAdmin) return; // Non-super admin cannot edit
-      const newVal = Number(value) || 0;
-      setMembers((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, points_gain: newVal } : m))
-      );
+      const parsed = Math.max(0, Number(value) || 0);
+      setMembers((prev) => {
+        const otherUsed = prev.reduce(
+          (sum, m) => (m.id === id ? sum : sum + Number(m.points_gain || 0)),
+          0
+        );
+        const maxAllowed = Math.max(0, totalPoints - otherUsed);
+        const clamped = Math.min(parsed, maxAllowed);
+        return prev.map((m) => (m.id === id ? { ...m, points_gain: clamped } : m));
+      });
     };
 
     const handleUpdate = async () => {
@@ -977,12 +1073,61 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
           { members }
         );
         if (response.project) {
+          const respMembers = Array.isArray(response.project.project_team_members)
+            ? response.project.project_team_members
+            : [];
+          const updatedMembers =
+            respMembers.length > 0
+              ? respMembers.map((rm) => {
+                  const existing = members.find((m) => m.id === rm.id);
+                  return existing ? { ...existing, ...rm, user: rm.user || existing.user } : rm;
+                })
+              : members;
+          const updatedProject = {
+            ...data,
+            ...response.project,
+            project_team_members: updatedMembers,
+          };
+
+          setMembers(
+            isSuperAdmin
+              ? updatedMembers
+              : updatedMembers.filter((m) => m.user_id === user.id)
+          );
+
+          if (typeof setRowData === "function") {
+            setRowData((prev) =>
+              Array.isArray(prev)
+                ? prev.map((p) =>
+                    p.id === updatedProject.id ? { ...p, ...updatedProject } : p
+                  )
+                : prev
+            );
+          }
+
+          const masterNode =
+            gridRef.current?.api?.getRowNode?.(String(updatedProject.id)) || null;
+          if (masterNode && typeof masterNode.setData === "function") {
+            masterNode.setData(updatedProject);
+          }
+
+          if (isSSRM) {
+            loadedRowsCacheRef.current.set(updatedProject.id, updatedProject);
+          }
+
           api.success({
             message: "Success",
             description: response.message,
             placement: "topRight",
           });
-          refreshGrid();
+
+          if (gridRef.current?.api) {
+            gridRef.current.api.refreshCells({
+              rowNodes: masterNode ? [masterNode] : undefined,
+              columns: ["project_points"],
+              force: true,
+            });
+          }
         }
       } catch (error) {
         console.error(error.response?.data);
@@ -1006,208 +1151,472 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
       return div.textContent || div.innerText || "";
     };
 
-    const DataField = ({ label, value, show = true }) => {
+    const statusColors = {
+      Pending: { bg: "#fff7ed", color: "#c2410c", border: "#fed7aa" },
+      "Takeoff On Progress": { bg: "#eff6ff", color: "#1d4ed8", border: "#bfdbfe" },
+      "Pricing On Progress": { bg: "#f5f3ff", color: "#6d28d9", border: "#ddd6fe" },
+      Completed: { bg: "#ecfdf5", color: "#047857", border: "#a7f3d0" },
+      Hold: { bg: "#fefce8", color: "#a16207", border: "#fde047" },
+      Revision: { bg: "#fdf2f8", color: "#be185d", border: "#fbcfe8" },
+      Cancelled: { bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" },
+      Deliver: { bg: "#ecfeff", color: "#0e7490", border: "#a5f3fc" },
+    };
+    const stStyle = statusColors[data.project_status] || {
+      bg: "#f1f5f9",
+      color: "#334155",
+      border: "#cbd5e1",
+    };
+
+    const DataField = ({ label, value, show = true, fullWidth = false }) => {
       if (!show || !value) return null;
       return (
-        <div className="row mb-3">
-          <div className="col-4">
-            <span className="fw-semibold text-muted" style={{ fontSize: "0.95rem", userSelect: "text", wordWrap: "break-word" }}>{label}:</span>
+        <div
+          className="project-detail-field"
+          style={{
+            gridColumn: fullWidth ? "1 / -1" : "auto",
+            background: "#f8fafc",
+            border: "1px solid #e2e8f0",
+            borderRadius: 8,
+            padding: "8px 12px",
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              fontSize: 11,
+              fontWeight: 600,
+              textTransform: "uppercase",
+              letterSpacing: "0.03em",
+              color: "#64748b",
+              marginBottom: 3,
+            }}
+          >
+            {label}
           </div>
-          <div className="col-8">
-            <span className="text-dark" style={{ fontSize: "0.95rem", userSelect: "text", wordWrap: "break-word" }}>{value}</span>
+          <div
+            style={{
+              fontSize: 13,
+              color: "#0f172a",
+              lineHeight: 1.5,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              overflowWrap: "anywhere",
+              userSelect: "text",
+            }}
+          >
+            {value}
           </div>
         </div>
       );
     };
 
+    const SectionHeading = ({ title }) => (
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 700,
+          textTransform: "uppercase",
+          letterSpacing: "0.05em",
+          color: "#475569",
+          marginTop: 14,
+          marginBottom: 8,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        <span>{title}</span>
+        <span style={{ flex: 1, height: 1, background: "#e2e8f0" }} />
+      </div>
+    );
+
+    const hasSpecs =
+      !!data.project_construction_type ||
+      !!data.project_area ||
+      !!data.project_floor_number ||
+      !!data.project_line_items_pricing;
+
+    const hasScopes =
+      !!data.project_main_scope ||
+      !!data.project_scope_details ||
+      !!data.project_pricing;
+
+    const hasNotes =
+      (can("View Client") && !!data.client?.notes) ||
+      (can("View Admin Notes") && isSuperAdmin && !!data.project_admin_notes) ||
+      !!data.project_notes_estimator ||
+      (can("View Private Notes") && !!data.notes_private);
+
+    const hasLinks =
+      (can("View Initial Link(onside)") && !!data.project_init_link) ||
+      !!data.project_final_link;
+
+    const maskClient = data.client_name_for_admin
+      ? `bid#${stripHtml(data.client_name_for_admin || "").slice(0, 3).toLowerCase()}${stripHtml(data.client_name_for_admin || "").slice(-3).toLowerCase()}`
+      : "";
+
     return (
-      <div className="p-3" style={{ maxHeight: "90vh", overflowY: "auto", userSelect: "text" }}>
-        <div className="row m-0 g-4">
-          {/* Left Column - Project Details from Grid */}
-          <div className={isSuperAdmin ? "col-12 col-lg-6" : "col-12"}>
-            <div className="card border-light shadow-sm">
-              <div className="card-body p-4">
-                <h5 className="card-title mb-4" style={{ color: "#1890ff", fontWeight: "700", fontSize: "1.1rem" }}>
-                  📋 Project Details
-                </h5>
+      <div
+        className="project-master-detail-panel"
+        style={{
+          padding: 16,
+          background: "#f1f5f9",
+          borderTop: "1px solid #e2e8f0",
+          borderBottom: "1px solid #e2e8f0",
+          maxHeight: "82vh",
+          overflowY: "auto",
+          overflowX: "hidden",
+          userSelect: "text",
+          whiteSpace: "normal",
+          wordBreak: "break-word",
+          overflowWrap: "anywhere",
+          fontFamily: "inherit",
+        }}
+      >
+        <div className="row m-0 g-3">
+          {/* Left Column - Project Details */}
+          <div className={isSuperAdmin ? "col-12 col-lg-7" : "col-12"}>
+            <div
+              style={{
+                background: "#ffffff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 12,
+                boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
+                padding: 18,
+              }}
+            >
+              {/* Header */}
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  paddingBottom: 12,
+                  borderBottom: "1px solid #f1f5f9",
+                  marginBottom: 12,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#1677ff", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                    Project Details
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: "#0f172a",
+                      marginTop: 2,
+                      lineHeight: 1.35,
+                      whiteSpace: "normal",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    {data.project_title || "Untitled Project"}
+                  </div>
+                </div>
+                {data.project_status && (
+                  <span
+                    style={{
+                      background: stStyle.bg,
+                      color: stStyle.color,
+                      border: `1px solid ${stStyle.border}`,
+                      borderRadius: 999,
+                      padding: "3px 10px",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {data.project_status}
+                  </span>
+                )}
+              </div>
 
-                {/* Main Project Info */}
-                <DataField label="Title" value={data.project_title} show={!!data.project_title} />
-                <DataField label="Status" value={data.project_status} show={!!data.project_status} />
-
-                <hr className="my-3" />
-
-                {/* Address & Template */}
-                <DataField label="Address" value={stripHtml(data.project_address)} show={!!data.project_address} />
+              {/* Overview & Client */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                <DataField label="Address" value={stripHtml(data.project_address)} show={!!data.project_address} fullWidth />
                 <DataField label="Template" value={stripHtml(data.project_template)} show={!!data.project_template} />
-
-                {/* Client Info */}
                 {can("View Client Admin") && isSuperAdmin && (
                   <DataField label="Client (Admin)" value={stripHtml(data.client_name_for_admin)} show={!!data.client_name_for_admin} />
                 )}
-                <DataField label="Mask Client" value={`bid#${stripHtml(data.client_name_for_admin || "").slice(0, 3).toLowerCase()}${stripHtml(data.client_name_for_admin || "").slice(-3).toLowerCase()}`} show={!!data.client_name_for_admin} />
+                <DataField label="Mask Client" value={maskClient} show={!!data.client_name_for_admin} />
+              </div>
 
-                {/* Construction & Area Info */}
-                <DataField label="Construction Type" value={data.project_construction_type} show={!!data.project_construction_type} />
-                <DataField label="Area" value={data.project_area} show={!!data.project_area} />
-                <DataField label="Floor Number" value={data.project_floor_number} show={!!data.project_floor_number} />
-                <DataField label="Line Items Pricing" value={data.project_line_items_pricing} show={!!data.project_line_items_pricing} />
-
-                <hr className="my-3" />
-
-                {/* Scopes & Pricing */}
-                <DataField label="Main Scope" value={stripHtml(data.project_main_scope)} show={!!data.project_main_scope} />
-                <DataField label="Scope Details" value={stripHtml(data.project_scope_details)} show={!!data.project_scope_details} />
-                <DataField label="Pricing" value={stripHtml(data.project_pricing)} show={!!data.project_pricing} />
-
-                <hr className="my-3" />
-
-                {/* Notes */}
-                {can("View Client") && (
-                  <DataField label="Client Notes" value={stripHtml(data.client?.notes)} show={!!data.client?.notes} />
-                )}
-                {can("View Admin Notes") && isSuperAdmin && (
-                  <DataField label="Admin Notes" value={stripHtml(data.project_admin_notes)} show={!!data.project_admin_notes} />
-                )}
-                <DataField label="Estimator Notes" value={stripHtml(data.project_notes_estimator)} show={!!data.project_notes_estimator} />
-                {can("View Private Notes") && (
-                  <DataField label="Private Notes" value={stripHtml(data.notes_private)} show={!!data.notes_private} />
-                )}
-
-                <hr className="my-3" />
-
-                {/* Links */}
-                {can("View Initial Link(onside)") && data.project_init_link && (
-                  <div className="row mb-3">
-                    <div className="col-4">
-                      <span className="fw-semibold text-muted" style={{ fontSize: "0.95rem", userSelect: "text" }}>Admin Link:</span>
-                    </div>
-                    <div className="col-8">
-                      <a href={data.project_init_link} target="_blank" rel="noreferrer" className="text-primary" style={{ fontSize: "0.95rem", userSelect: "text" }}>
-                        View Link
-                      </a>
-                    </div>
+              {/* Construction & Area Info */}
+              {hasSpecs && (
+                <>
+                  <SectionHeading title="Construction & Specs" />
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                      gap: 10,
+                    }}
+                  >
+                    <DataField label="Construction Type" value={data.project_construction_type} show={!!data.project_construction_type} />
+                    <DataField label="Area" value={data.project_area} show={!!data.project_area} />
+                    <DataField label="Floor Number" value={data.project_floor_number} show={!!data.project_floor_number} />
+                    <DataField label="Line Items Pricing" value={data.project_line_items_pricing} show={!!data.project_line_items_pricing} />
                   </div>
-                )}
-                {data.project_final_link && (
-                  <div className="row mb-3">
-                    <div className="col-4">
-                      <span className="fw-semibold text-muted" style={{ fontSize: "0.95rem", userSelect: "text" }}>Estimator Link:</span>
-                    </div>
-                    <div className="col-8">
-                      <a href={data.project_final_link} target="_blank" rel="noreferrer" className="text-primary" style={{ fontSize: "0.95rem", userSelect: "text" }}>
-                        View Link
-                      </a>
-                    </div>
+                </>
+              )}
+
+              {/* Scopes & Pricing */}
+              {hasScopes && (
+                <>
+                  <SectionHeading title="Scope & Pricing" />
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
+                    <DataField label="Main Scope" value={stripHtml(data.project_main_scope)} show={!!data.project_main_scope} fullWidth />
+                    <DataField label="Scope Details" value={stripHtml(data.project_scope_details)} show={!!data.project_scope_details} fullWidth />
+                    <DataField label="Pricing" value={stripHtml(data.project_pricing)} show={!!data.project_pricing} fullWidth />
                   </div>
-                )}
+                </>
+              )}
 
-                <hr className="my-3" />
+              {/* Notes */}
+              {hasNotes && (
+                <>
+                  <SectionHeading title="Notes" />
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
+                    {can("View Client") && (
+                      <DataField label="Client Notes" value={stripHtml(data.client?.notes)} show={!!data.client?.notes} fullWidth />
+                    )}
+                    {can("View Admin Notes") && isSuperAdmin && (
+                      <DataField label="Admin Notes" value={stripHtml(data.project_admin_notes)} show={!!data.project_admin_notes} fullWidth />
+                    )}
+                    <DataField label="Estimator Notes" value={stripHtml(data.project_notes_estimator)} show={!!data.project_notes_estimator} fullWidth />
+                    {can("View Private Notes") && (
+                      <DataField label="Private Notes" value={stripHtml(data.notes_private)} show={!!data.notes_private} fullWidth />
+                    )}
+                  </div>
+                </>
+              )}
 
-                {/* Budget Info */}
-                {can("View Budget") && (
-                  <>
+              {/* Links */}
+              {hasLinks && (
+                <>
+                  <SectionHeading title="Project Links" />
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    {can("View Initial Link(onside)") && data.project_init_link && (
+                      <a
+                        href={data.project_init_link}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "6px 12px",
+                          borderRadius: 8,
+                          background: "#eff6ff",
+                          border: "1px solid #bfdbfe",
+                          color: "#1d4ed8",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          textDecoration: "none",
+                        }}
+                      >
+                        Admin Link ↗
+                      </a>
+                    )}
+                    {data.project_final_link && (
+                      <a
+                        href={data.project_final_link}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "6px 12px",
+                          borderRadius: 8,
+                          background: "#ecfdf5",
+                          border: "1px solid #a7f3d0",
+                          color: "#047857",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          textDecoration: "none",
+                        }}
+                      >
+                        Estimator Link ↗
+                      </a>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* Budget Info */}
+              {can("View Budget") && !!data.budget_total && (
+                <>
+                  <SectionHeading title="Budget Summary" />
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                      gap: 10,
+                    }}
+                  >
                     <DataField label="Total Budget" value={`$${data.budget_total}`} show={!!data.budget_total} />
                     {can("View Deduction") && (
                       <DataField label="Deduction" value={`$${data.deduction_amount}`} show={!!data.deduction_amount} />
                     )}
                     <DataField label="Final Price" value={`$${data.budget_total - (data.deduction_amount ?? 0)}`} show={!!data.budget_total} />
-                  </>
-                )}
-              </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
           {/* Right Column - Team Member Scores (Only for Super Admin) */}
           {isSuperAdmin && (
-            <div className="col-12 col-lg-6">
-              <div className="card border-primary shadow-sm">
-                <div className="card-body p-4">
-                  <h5 className="card-title mb-4" style={{ color: "#1890ff", fontWeight: "700", fontSize: "1.1rem" }}>
-                    👥 Team Member Scores
-                  </h5>
+            <div className="col-12 col-lg-5">
+              <div
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
+                  padding: 18,
+                  height: "100%",
+                }}
+              >
+                <div
+                  style={{
+                    paddingBottom: 12,
+                    borderBottom: "1px solid #f1f5f9",
+                    marginBottom: 14,
+                  }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#1677ff", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                    Points Allocation
+                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>
+                    Team Member Scores
+                  </div>
+                </div>
 
-                  {/* Stats Grid */}
-                  <div className="row g-3 mb-4">
-                    <div className="col-4">
-                      <div className="p-3 rounded" style={{ backgroundColor: "#f0f5ff", border: "1px solid #b3d8ff" }}>
-                        <div className="fw-semibold text-muted" style={{ fontSize: "0.85rem", userSelect: "text" }}>Total Points</div>
-                        <div className="h4 mb-0 text-primary fw-bold" style={{ userSelect: "text" }}>{totalPoints}</div>
-                      </div>
+                {/* Stats Grid */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 16 }}>
+                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "#eff6ff", border: "1px solid #bfdbfe" }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "#1e40af", textTransform: "uppercase" }}>Total</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: "#1d4ed8", lineHeight: 1.3 }}>{totalPoints}</div>
+                  </div>
+                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "#f0f9ff", border: "1px solid #bae6fd" }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "#0369a1", textTransform: "uppercase" }}>Used</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: "#0284c7", lineHeight: 1.3 }}>{usedPoints}</div>
+                  </div>
+                  <div
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      background: leftPoints < 0 ? "#fef2f2" : "#ecfdf5",
+                      border: `1px solid ${leftPoints < 0 ? "#fecaca" : "#a7f3d0"}`,
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 600, color: leftPoints < 0 ? "#991b1b" : "#065f46", textTransform: "uppercase" }}>
+                      Remaining
                     </div>
-                    <div className="col-4">
-                      <div className="p-3 rounded" style={{ backgroundColor: "#e6f7ff", border: "1px solid #91d5ff" }}>
-                        <div className="fw-semibold text-muted" style={{ fontSize: "0.85rem", userSelect: "text" }}>Used</div>
-                        <div className="h4 mb-0 text-info fw-bold" style={{ userSelect: "text" }}>{usedPoints}</div>
-                      </div>
-                    </div>
-                    <div className="col-4">
-                      <div className="p-3 rounded" style={{ backgroundColor: leftPoints < 0 ? "#fff2e8" : "#f6ffed", border: `1px solid ${leftPoints < 0 ? "#ffbb96" : "#b7eb8f"}` }}>
-                        <div className="fw-semibold text-muted" style={{ fontSize: "0.85rem", userSelect: "text" }}>Remaining</div>
-                        <div className={`h4 mb-0 fw-bold ${leftPoints < 0 ? "text-danger" : "text-success"}`} style={{ userSelect: "text" }}>
-                          {leftPoints}
-                        </div>
-                      </div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: leftPoints < 0 ? "#dc2626" : "#059669", lineHeight: 1.3 }}>
+                      {leftPoints}
                     </div>
                   </div>
+                </div>
 
-                  <hr className="my-4" />
-
-                  {/* Members Section */}
-                  {members.length > 0 ? (
-                    <>
-                      <h6 className="mb-3 fw-bold" style={{ fontSize: "1rem", color: "#262626" }}>Team Members:</h6>
-                      <div style={{ maxHeight: "400px", overflowY: "auto" }}>
-                        {members.map((m, idx) => (
-                          <div key={m.id} className="mb-3 p-3 rounded" style={{ backgroundColor: idx % 2 === 0 ? "#fafafa" : "#fff", border: "1px solid #f0f0f0", transition: "all 0.2s" }}>
-                            <div className="d-flex justify-content-between align-items-center">
-                              <div>
-                                <div className="fw-semibold mb-2" style={{ fontSize: "0.95rem", color: "#262626", userSelect: "text" }}>
-                                  {m.user?.name || "Unknown User"}
-                                </div>
-                                <div className="text-muted" style={{ fontSize: "0.85rem", userSelect: "text" }}>
-                                  Current Points: <span className="fw-bold text-primary">{Number(m.points_gain || 0)}</span>
-                                </div>
+                {/* Members Section */}
+                {members.length > 0 ? (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                      Assigned Members ({members.length})
+                    </div>
+                    <div style={{ maxHeight: 360, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+                      {members.map((m) => {
+                        const otherUsed = members.reduce(
+                          (sum, item) =>
+                            item.id === m.id ? sum : sum + Number(item.points_gain || 0),
+                          0
+                        );
+                        const maxAllowed = Math.max(0, totalPoints - otherUsed);
+                        return (
+                          <div
+                            key={m.id}
+                            style={{
+                              padding: "10px 12px",
+                              borderRadius: 10,
+                              background: "#f8fafc",
+                              border: "1px solid #e2e8f0",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 10,
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div
+                                style={{
+                                  fontSize: 13,
+                                  fontWeight: 600,
+                                  color: "#0f172a",
+                                  whiteSpace: "normal",
+                                  wordBreak: "break-word",
+                                }}
+                              >
+                                {m.user?.name || "Unknown User"}
                               </div>
-                              <div>
-                                <InputNumber
-                                  size="large"
-                                  value={Number(m.points_gain || 0)}
-                                  min={0}
-                                  max={totalPoints}
-                                  onChange={(v) => handleChange(m.id, v)}
-                                  style={{ width: "100px", fontSize: "0.95rem" }}
-                                  prefix={<span style={{ fontSize: "0.85rem" }}>pts</span>}
-                                />
+                              <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                                Assigned: <strong style={{ color: "#1677ff" }}>{Number(m.points_gain || 0)} pts</strong>
+                                <span style={{ marginLeft: 8, color: "#94a3b8" }}>
+                                  (Max: {maxAllowed})
+                                </span>
                               </div>
                             </div>
+                            <InputNumber
+                              size="middle"
+                              value={Number(m.points_gain || 0)}
+                              min={0}
+                              max={maxAllowed}
+                              onChange={(v) => handleChange(m.id, v)}
+                              style={{ width: 96, flexShrink: 0 }}
+                              prefix={<span style={{ fontSize: 11, color: "#94a3b8" }}>pts</span>}
+                            />
                           </div>
-                        ))}
-                      </div>
-                      <button
-                        className="btn btn-primary w-100 mt-4"
-                        disabled={loading}
-                        style={{ fontSize: "0.95rem", padding: "0.6rem", fontWeight: "600" }}
-                        onClick={handleUpdate}
-                      >
-                        {loading ? (
-                          <>
-                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                            Updating...
-                          </>
-                        ) : (
-                          "💾 Update All Scores"
-                        )}
-                      </button>
-                    </>
-                  ) : (
-                    <div className="text-center p-4">
-                      <p className="text-muted mb-0" style={{ fontSize: "0.95rem", userSelect: "text" }}>
-                        📭 No members have joined this project yet.
-                      </p>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
+                    <Button
+                      type="primary"
+                      block
+                      size="large"
+                      loading={loading}
+                      disabled={loading || isOverLimit}
+                      onClick={handleUpdate}
+                      style={{ marginTop: 14, borderRadius: 8, fontWeight: 600 }}
+                    >
+                      {loading ? "Updating..." : "Update All Scores"}
+                    </Button>
+                  </>
+                ) : (
+                  <div
+                    style={{
+                      textAlign: "center",
+                      padding: "28px 16px",
+                      borderRadius: 10,
+                      background: "#f8fafc",
+                      border: "1px dashed #cbd5e1",
+                      color: "#64748b",
+                      fontSize: 13,
+                    }}
+                  >
+                    No members have joined this project yet.
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1533,6 +1942,79 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
 
   return (
     <>
+      <style>{`
+        .project-editable-cell {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          min-width: 0;
+        }
+        .project-editable-cell-content {
+          display: block;
+          width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .project-cell-edit-btn {
+          position: absolute;
+          top: 1px;
+          left: 1px;
+          z-index: 6;
+          width: 16px;
+          height: 16px;
+          padding: 0;
+          border: 1px solid #93c5fd;
+          border-radius: 3px;
+          background: rgba(239, 246, 255, 0.96);
+          color: #1d4ed8;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          opacity: 0;
+          pointer-events: none;
+          transform: scale(0.88);
+          transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+        }
+        .ag-cell:hover .project-cell-edit-btn {
+          opacity: 1;
+          pointer-events: auto;
+          transform: scale(1);
+        }
+        .project-cell-edit-btn:hover {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: #ffffff;
+        }
+        .ag-rich-html-preview p {
+          margin: 0 0 8px 0;
+        }
+        .ag-rich-html-preview p:last-child {
+          margin-bottom: 0;
+        }
+        .ag-rich-html-preview ul,
+        .ag-rich-html-preview ol {
+          margin: 4px 0 8px 18px;
+          padding: 0;
+        }
+        .ag-rich-html-preview a {
+          color: #2563eb;
+          text-decoration: underline;
+        }
+        .ag-cell[col-id="project_points"] .ag-group-expanded,
+        .ag-cell[col-id="project_points"] .ag-group-contracted {
+          margin-right: 10px !important;
+        }
+        .project-master-detail-panel,
+        .project-master-detail-panel * {
+          white-space: normal;
+          word-break: break-word;
+          overflow-wrap: anywhere;
+        }
+      `}</style>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 mt-1">
         <div className="d-flex flex-wrap align-items-center gap-2">
           <Input
@@ -1609,7 +2091,7 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
         ref={gridRef}
         {...gridOptions}
         getRowId={(params) => String(params.data.id)}
-        columnDefs={colDefs}
+        columnDefs={enhancedColDefs}
         defaultColDef={{
           ...defaultColDef,
           flex: undefined,

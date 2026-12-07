@@ -649,6 +649,13 @@ class ProjectController extends Controller
             $field => $value
         ]);
 
+        $project->load([
+            'projectTeamMembers.user.media' => function ($query) {
+                $query->where('category', 'profile')->latest()->limit(1);
+            },
+            'client',
+        ]);
+
         $this->broadcastMessage('project-channel', 'event-project-update-coloumn', [
             'message' => ucfirst(str_replace('_', ' ', $field)) . ' updated successfully by ' . $userName . ' for project ' . $project->project_title,
             'userEmail' => $userEmail,

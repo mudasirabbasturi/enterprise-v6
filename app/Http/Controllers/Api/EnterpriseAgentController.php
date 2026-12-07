@@ -465,18 +465,65 @@ class EnterpriseAgentController extends Controller
         return response()->json(['ok' => true, 'action' => $request->input('action', 'start')]);
     }
 
+    public static function getUserActionModes(int $userId, ?string $screenshotConsent = null): array
+    {
+        $all = EnterpriseConfig::get('tracker_user_action_modes', []);
+        $saved = is_array($all) && isset($all[(string) $userId]) && is_array($all[(string) $userId])
+            ? $all[(string) $userId]
+            : [];
+
+        $fallbackShot = in_array($saved['screenshot'] ?? null, ['silent', 'notify', 'ask'], true)
+            ? $saved['screenshot']
+            : (in_array($screenshotConsent, ['silent', 'notify', 'ask'], true) ? $screenshotConsent : 'silent');
+
+        $periodic = in_array($saved['periodic_screenshot'] ?? null, ['silent', 'notify', 'ask'], true)
+            ? $saved['periodic_screenshot']
+            : $fallbackShot;
+        $instant = in_array($saved['instant_screenshot'] ?? null, ['silent', 'notify', 'ask'], true)
+            ? $saved['instant_screenshot']
+            : $fallbackShot;
+
+        return [
+            'periodic_screenshot' => $periodic,
+            'instant_screenshot' => $instant,
+            'live_screen' => in_array($saved['live_screen'] ?? null, ['silent', 'notify', 'ask'], true) ? $saved['live_screen'] : 'silent',
+            'voice_call' => in_array($saved['voice_call'] ?? null, ['notify', 'ask'], true) ? $saved['voice_call'] : 'notify',
+            'remote_listen' => in_array($saved['remote_listen'] ?? null, ['notify', 'ask'], true) ? $saved['remote_listen'] : 'notify',
+        ];
+    }
+
+    public static function saveUserActionModes(int $userId, array $modes): array
+    {
+        $all = EnterpriseConfig::get('tracker_user_action_modes', []);
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $clean = [
+            'periodic_screenshot' => in_array($modes['periodic_screenshot'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['periodic_screenshot'] : 'silent',
+            'instant_screenshot' => in_array($modes['instant_screenshot'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['instant_screenshot'] : 'silent',
+            'live_screen' => in_array($modes['live_screen'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['live_screen'] : 'silent',
+            'voice_call' => in_array($modes['voice_call'] ?? null, ['notify', 'ask'], true) ? $modes['voice_call'] : 'notify',
+            'remote_listen' => in_array($modes['remote_listen'] ?? null, ['notify', 'ask'], true) ? $modes['remote_listen'] : 'notify',
+        ];
+        $all[(string) $userId] = $clean;
+        EnterpriseConfig::set('tracker_user_action_modes', $all);
+        return $clean;
+    }
+
     private function buildAgentConfig(User $user, ?TrackerMachine $machine): array
     {
         $settings = self::getSettings();
         $ipPolicy = is_array($user->ip_policy)
             ? $user->ip_policy
             : ['mode' => 'office_only', 'inherit_global_ips' => true, 'user_allowed_ips' => []];
+        $actionModes = self::getUserActionModes((int) $user->id, $user->screenshot_consent);
 
         return [
             'machine_id' => $machine?->machine_id,
-            'ui_mode' => $user->ui_mode ?? 'with_ui',
+            'ui_mode' => 'with_ui',
             'capture_mode' => $user->capture_mode ?? ($settings['default_capture_mode'] ?? 'combined'),
-            'call_mode' => $settings['call_mode'] ?? 'auto_connect',
+            'call_mode' => $actionModes['voice_call'] === 'ask' ? 'ring_to_accept' : 'auto_connect',
+            'action_modes' => $actionModes,
             'notification_retention_days' => (int) ($settings['notification_retention_days'] ?? 7),
             'notification_sound_enabled' => (bool) ($settings['notification_sound_enabled'] ?? true),
             'notification_sound' => $settings['notification_sound'] ?? 'chime',
@@ -488,7 +535,7 @@ class EnterpriseAgentController extends Controller
             'deduplication_enabled' => (bool) ($settings['deduplication_enabled'] ?? true),
             'logout_protected' => (bool) ($user->logout_restriction ?? true),
             'admin_logout_password' => $settings['admin_logout_password'] ?? 'Admin@2026',
-            'screenshot_consent' => ($user->ui_mode ?? 'with_ui') === 'silent' ? 'silent' : ($user->screenshot_consent ?? 'silent'),
+            'screenshot_consent' => $actionModes['periodic_screenshot'],
             'privacy_blur' => (bool) ($user->privacy_blur ?? false),
             'sensitive_apps' => $settings['sensitive_apps'] ?? [],
             'global_allowed_ips' => $settings['global_allowed_ips'] ?? [],

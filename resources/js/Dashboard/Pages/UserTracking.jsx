@@ -9,6 +9,7 @@ import {
   CameraOutlined,
   VideoCameraOutlined,
   PhoneOutlined,
+  AudioOutlined,
   LogoutOutlined,
   LoginOutlined,
   GlobalOutlined,
@@ -42,6 +43,7 @@ const UserTracking = () => {
     deleteScreenshots,
     openLiveView,
     startVoiceCall,
+    startListenMode,
     setSettingsModalOpen,
     refreshData,
   } = useTrackerRealtime();
@@ -77,6 +79,17 @@ const UserTracking = () => {
   const [ipModalUser, setIpModalUser] = useState(null);
   const [ipDraft, setIpDraft] = useState({ mode: "office_only", inheritGlobalIps: true, userAllowedIps: [] });
   const [userIpInput, setUserIpInput] = useState("");
+
+  // Per-User Action Modes Modal (Periodic/Instant Screenshots, Live Screen, Voice Call, Remote Listen)
+  const [modesModalUser, setModesModalUser] = useState(null);
+  const [modesDraft, setModesDraft] = useState({
+    periodic_screenshot: "silent",
+    instant_screenshot: "silent",
+    live_screen: "silent",
+    voice_call: "notify",
+    remote_listen: "notify",
+  });
+  const [savingModes, setSavingModes] = useState(false);
 
   const archiveUser = useMemo(() => users.find((u) => u.id === archiveUserId) || null, [users, archiveUserId]);
 
@@ -246,6 +259,36 @@ const UserTracking = () => {
     setIpModalUser(null);
   };
 
+  const openActionModesModal = (user) => {
+    const am = user.actionModes || {};
+    setModesModalUser(user);
+    setModesDraft({
+      periodic_screenshot: am.periodic_screenshot || "silent",
+      instant_screenshot: am.instant_screenshot || "silent",
+      live_screen: am.live_screen || "silent",
+      voice_call: am.voice_call || "notify",
+      remote_listen: am.remote_listen || "notify",
+    });
+  };
+
+  const saveActionModesModal = async () => {
+    if (!modesModalUser) return;
+    setSavingModes(true);
+    try {
+      await updateUserPolicy(modesModalUser.id, { actionModes: modesDraft });
+      api.success({
+        message: "Action Modes Saved & Pushed",
+        description: `Updated per-action modes for ${modesModalUser.name} live via Ably.`,
+        duration: 4,
+      });
+      setModesModalUser(null);
+    } catch (err) {
+      api.error({ message: "Save Failed", description: err.response?.data?.message || err.message });
+    } finally {
+      setSavingModes(false);
+    }
+  };
+
   const cols = useMemo(
     () => [
       { headerName: "Employee", field: "name", minWidth: 160, pinned: "left" },
@@ -286,20 +329,6 @@ const UserTracking = () => {
           ),
       },
       {
-        headerName: "Tracker UI",
-        field: "uiMode",
-        width: 115,
-        cellRenderer: ({ data }) => (
-          <Switch
-            size="small"
-            checked={data.uiMode !== "silent"}
-            checkedChildren="Visible"
-            unCheckedChildren="Hidden"
-            onChange={(checked) => updateUserPolicy(data.id, { uiMode: checked ? "with_ui" : "silent" })}
-          />
-        ),
-      },
-      {
         headerName: "Logout Lock",
         field: "logoutProtected",
         width: 118,
@@ -321,23 +350,18 @@ const UserTracking = () => {
         ),
       },
       {
-        headerName: "Consent",
-        field: "screenshotConsent",
-        width: 120,
-        cellRenderer: ({ data }) => (
-          <Select
-            size="small"
-            disabled={data.uiMode === "silent"}
-            value={data.uiMode === "silent" ? "silent" : data.screenshotConsent}
-            style={{ width: 98 }}
-            onChange={(val) => updateUserPolicy(data.id, { screenshotConsent: val })}
-            options={[
-              { label: "Silent", value: "silent" },
-              { label: "Notify", value: "notify" },
-              { label: "Ask", value: "ask" },
-            ]}
-          />
-        ),
+        headerName: "Action Modes",
+        field: "actionModes",
+        width: 155,
+        cellRenderer: ({ data }) => {
+          const am = data.actionModes || {};
+          const askCount = [am.periodic_screenshot, am.instant_screenshot, am.live_screen, am.voice_call, am.remote_listen].filter((m) => m === "ask").length;
+          return (
+            <Button size="small" icon={<SettingOutlined />} onClick={() => openActionModesModal(data)}>
+              {askCount > 0 ? `Modes (${askCount} Ask)` : "Action Modes"}
+            </Button>
+          );
+        },
       },
       {
         headerName: "IP Policy",
@@ -393,13 +417,22 @@ const UserTracking = () => {
               <Tooltip title={isActive ? "Live Screen" : "Tracker not active"}>
                 <Button size="small" type="primary" ghost icon={<VideoCameraOutlined />} disabled={!isActive} onClick={() => openLiveView(data)} />
               </Tooltip>
-              <Tooltip title={isActive ? "Direct Voice Talk" : "Tracker not active"}>
+              <Tooltip title={isActive ? "Direct Voice Talk (2-Way)" : "Tracker not active"}>
                 <Button
                   size="small"
                   style={isActive ? { background: "#16a34a", borderColor: "#16a34a", color: "#fff" } : undefined}
                   icon={<PhoneOutlined />}
                   disabled={!isActive}
                   onClick={() => startVoiceCall(data)}
+                />
+              </Tooltip>
+              <Tooltip title={isActive ? "Listen to User (1-Way Audio — Lights Up Header Mic Icon)" : "Tracker not active"}>
+                <Button
+                  size="small"
+                  style={isActive ? { background: "#7c3aed", borderColor: "#7c3aed", color: "#fff" } : undefined}
+                  icon={<AudioOutlined />}
+                  disabled={!isActive}
+                  onClick={() => startListenMode(data)}
                 />
               </Tooltip>
 
@@ -436,7 +469,7 @@ const UserTracking = () => {
         },
       },
     ],
-    [pendingAuthActions, capturingUserId, loggingInUserId, updateUserPolicy, remoteLogoutDevice, handleRemoteLogin, unassignMachineFromUser, openLiveView, startVoiceCall]
+    [pendingAuthActions, capturingUserId, loggingInUserId, updateUserPolicy, remoteLogoutDevice, handleRemoteLogin, unassignMachineFromUser, openLiveView, startVoiceCall, startListenMode]
   );
 
   return (
@@ -677,6 +710,82 @@ const UserTracking = () => {
             />
           </div>
         )}
+      </Modal>
+
+      {/* Per-User Action Modes Modal */}
+      <Modal
+        open={Boolean(modesModalUser)}
+        onCancel={() => setModesModalUser(null)}
+        onOk={saveActionModesModal}
+        confirmLoading={savingModes}
+        okText="Save & Push Live"
+        title={`Per-Action Modes — ${modesModalUser?.name || ""}`}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 6 }}>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>Periodic Screenshots (Auto Interval)</div>
+            <Select
+              style={{ width: "100%" }}
+              value={modesDraft.periodic_screenshot}
+              onChange={(v) => setModesDraft((p) => ({ ...p, periodic_screenshot: v }))}
+              options={[
+                { label: "Silent (Default — no popup toast)", value: "silent" },
+                { label: "Notify (3-second corner toast)", value: "notify" },
+                { label: "Ask (Prompt employee Yes/No)", value: "ask" },
+              ]}
+            />
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>Instant Screenshots (Admin Priority Capture)</div>
+            <Select
+              style={{ width: "100%" }}
+              value={modesDraft.instant_screenshot}
+              onChange={(v) => setModesDraft((p) => ({ ...p, instant_screenshot: v }))}
+              options={[
+                { label: "Silent (Default — no popup toast)", value: "silent" },
+                { label: "Notify (3-second corner toast)", value: "notify" },
+                { label: "Ask (Prompt employee Yes/No)", value: "ask" },
+              ]}
+            />
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>Live Screen Viewing</div>
+            <Select
+              style={{ width: "100%" }}
+              value={modesDraft.live_screen}
+              onChange={(v) => setModesDraft((p) => ({ ...p, live_screen: v }))}
+              options={[
+                { label: "Silent (Default — no popup toast)", value: "silent" },
+                { label: "Notify (3.5-second corner toast)", value: "notify" },
+                { label: "Ask (Prompt employee before viewing)", value: "ask" },
+              ]}
+            />
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>Direct Voice Talk (2-Way Call)</div>
+            <Select
+              style={{ width: "100%" }}
+              value={modesDraft.voice_call}
+              onChange={(v) => setModesDraft((p) => ({ ...p, voice_call: v }))}
+              options={[
+                { label: "Notify (Auto-connects with visible Call bar + Header 🎙)", value: "notify" },
+                { label: "Ask (Rings & prompts employee to accept)", value: "ask" },
+              ]}
+            />
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>Remote Listen (1-Way Audio)</div>
+            <Select
+              style={{ width: "100%" }}
+              value={modesDraft.remote_listen}
+              onChange={(v) => setModesDraft((p) => ({ ...p, remote_listen: v }))}
+              options={[
+                { label: "Notify (Auto-connects & lights up Header 🎙 icon)", value: "notify" },
+                { label: "Ask (Prompts employee to accept first)", value: "ask" },
+              ]}
+            />
+          </div>
+        </div>
       </Modal>
 
       {/* Per-User IP Policy Modal */}

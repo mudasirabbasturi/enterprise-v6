@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Autonomous Multi-Model AI Agent Engine (OpenAI, DeepSeek, Claude).
- * Interacts directly and safely with the database using tool-calling agent loops.
+ * Autonomous Read-Only ChatGPT (OpenAI) AI Agent Engine.
+ * Interacts directly and safely with the database using read-only SELECT queries on ai_* views.
  */
 class EnterpriseAiService
 {
@@ -22,40 +22,26 @@ class EnterpriseAiService
     private array $toolCallLogs = [];
 
     /**
-     * Run the agent loop for a user query.
+     * Run the agent loop for a user query (ChatGPT / OpenAI only).
      */
     public function ask(string $question, array $history = []): array
     {
-        $provider = EnterpriseConfig::get('ai_active_provider', 'openai');
-
-        return match ($provider) {
-            'claude' => $this->runClaudeLoop($question, $history),
-            'deepseek' => $this->runOpenAiCompatibleLoop($question, $history, 'deepseek'),
-            default => $this->runOpenAiCompatibleLoop($question, $history, 'openai'),
-        };
+        return $this->runOpenAiLoop($question, $history);
     }
 
     /**
-     * OpenAI & DeepSeek Agent Loop (OpenAI Tool Calling standard)
+     * OpenAI ChatGPT Agent Loop (Tool Calling standard)
      */
-    private function runOpenAiCompatibleLoop(string $question, array $history, string $provider): array
+    private function runOpenAiLoop(string $question, array $history): array
     {
-        $apiKey = $provider === 'deepseek'
-            ? EnterpriseConfig::get('ai_deepseek_key', env('DEEPSEEK_API_KEY', ''))
-            : EnterpriseConfig::get('ai_openai_key', env('OPENAI_API_KEY', ''));
-
-        $baseUrl = $provider === 'deepseek'
-            ? EnterpriseConfig::get('ai_deepseek_base_url', 'https://api.deepseek.com')
-            : EnterpriseConfig::get('ai_openai_base_url', 'https://api.openai.com/v1');
-
-        $model = $provider === 'deepseek'
-            ? EnterpriseConfig::get('ai_deepseek_model', 'deepseek-chat')
-            : EnterpriseConfig::get('ai_openai_model', 'gpt-4o');
+        $apiKey = trim((string)EnterpriseConfig::get('ai_openai_key', env('OPENAI_API_KEY', '')));
+        $baseUrl = trim((string)EnterpriseConfig::get('ai_openai_base_url', 'https://api.openai.com/v1')) ?: 'https://api.openai.com/v1';
+        $model = trim((string)EnterpriseConfig::get('ai_openai_model', 'gpt-4o')) ?: 'gpt-4o';
 
         if (empty($apiKey)) {
             return [
                 'success' => false,
-                'answer' => "No API key configured for {$provider}. Please add your API key in Settings -> AI Models.",
+                'answer' => "No ChatGPT (OpenAI) API key configured. Please add your OpenAI API key in Settings -> AI Models.",
                 'queries' => [],
                 'tool_calls' => []
             ];
@@ -70,21 +56,27 @@ class EnterpriseAiService
         }
         $messages[] = ['role' => 'user', 'content' => $question];
 
+        $isReasoningModel = preg_match('/^(o1|o3|o4)/i', $model) === 1;
+
         for ($step = 0; $step < self::MAX_STEPS; $step++) {
             try {
+                $payload = [
+                    'model' => $model,
+                    'messages' => $messages,
+                    'tools' => $this->openAiTools(),
+                ];
+                if (!$isReasoningModel) {
+                    $payload['temperature'] = 0.1;
+                }
+
                 $response = Http::withToken($apiKey)
                     ->timeout(60)
-                    ->post(rtrim($baseUrl, '/') . '/chat/completions', [
-                        'model' => $model,
-                        'messages' => $messages,
-                        'tools' => $this->openAiTools(),
-                        'temperature' => 0.1,
-                    ]);
+                    ->post(rtrim($baseUrl, '/') . '/chat/completions', $payload);
 
                 if (!$response->successful()) {
                     return [
                         'success' => false,
-                        'answer' => "AI Provider Error ({$provider}): " . $response->body(),
+                        'answer' => "ChatGPT (OpenAI) API Error: " . $response->body(),
                         'queries' => $this->executedQueries,
                         'tool_calls' => $this->toolCallLogs
                     ];
@@ -102,7 +94,7 @@ class EnterpriseAiService
                 if (empty($msg['tool_calls'])) {
                     return [
                         'success' => true,
-                        'provider' => $provider,
+                        'provider' => 'openai',
                         'model' => $model,
                         'answer' => $msg['content'] ?? '',
                         'queries' => $this->executedQueries,
@@ -155,125 +147,6 @@ class EnterpriseAiService
         ];
     }
 
-    /**
-     * Claude Anthropic Agent Loop (/v1/messages)
-     */
-    private function runClaudeLoop(string $question, array $history): array
-    {
-        $apiKey = EnterpriseConfig::get('ai_claude_key', env('ANTHROPIC_API_KEY', ''));
-        $model = EnterpriseConfig::get('ai_claude_model', 'claude-3-7-sonnet-20250219');
-
-        if (empty($apiKey)) {
-            return [
-                'success' => false,
-                'answer' => "No API key configured for Claude. Please add your Anthropic API key in Settings -> AI Models.",
-                'queries' => [],
-                'tool_calls' => []
-            ];
-        }
-
-        $messages = [];
-        foreach (array_slice($history, -8) as $turn) {
-            if (in_array($turn['role'] ?? '', ['user', 'assistant'], true) && !empty($turn['content'])) {
-                $messages[] = ['role' => $turn['role'], 'content' => (string)$turn['content']];
-            }
-        }
-        $messages[] = ['role' => 'user', 'content' => $question];
-
-        for ($step = 0; $step < self::MAX_STEPS; $step++) {
-            try {
-                $response = Http::withHeaders([
-                    'x-api-key' => $apiKey,
-                    'anthropic-version' => '2023-06-01',
-                    'content-type' => 'application/json',
-                ])->timeout(60)->post('https://api.anthropic.com/v1/messages', [
-                    'model' => $model,
-                    'max_tokens' => 4000,
-                    'system' => $this->systemPrompt(),
-                    'messages' => $messages,
-                    'tools' => $this->claudeTools(),
-                    'temperature' => 0.1,
-                ]);
-
-                if (!$response->successful()) {
-                    return [
-                        'success' => false,
-                        'answer' => "Claude API Error: " . $response->body(),
-                        'queries' => $this->executedQueries,
-                        'tool_calls' => $this->toolCallLogs
-                    ];
-                }
-
-                $data = $response->json();
-                $contentBlocks = $data['content'] ?? [];
-
-                $assistantText = '';
-                $toolUses = [];
-
-                foreach ($contentBlocks as $block) {
-                    if (($block['type'] ?? '') === 'text') {
-                        $assistantText .= $block['text'];
-                    } elseif (($block['type'] ?? '') === 'tool_use') {
-                        $toolUses[] = $block;
-                    }
-                }
-
-                $messages[] = ['role' => 'assistant', 'content' => $contentBlocks];
-
-                if (empty($toolUses)) {
-                    return [
-                        'success' => true,
-                        'provider' => 'claude',
-                        'model' => $model,
-                        'answer' => $assistantText,
-                        'queries' => $this->executedQueries,
-                        'tool_calls' => $this->toolCallLogs
-                    ];
-                }
-
-                $toolResults = [];
-                foreach ($toolUses as $use) {
-                    $fnName = $use['name'] ?? '';
-                    $args = $use['input'] ?? [];
-
-                    $result = $this->runTool($fnName, $args);
-                    $jsonResult = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
-
-                    $this->toolCallLogs[] = [
-                        'step' => $step + 1,
-                        'tool' => $fnName,
-                        'args' => $args,
-                        'result_snippet' => is_array($result) ? ($result['rows'] ?? $result) : $result
-                    ];
-
-                    $toolResults[] = [
-                        'type' => 'tool_result',
-                        'tool_use_id' => $use['id'],
-                        'content' => $jsonResult,
-                    ];
-                }
-
-                $messages[] = ['role' => 'user', 'content' => $toolResults];
-
-            } catch (\Throwable $e) {
-                Log::error("Claude Agent Loop Exception: " . $e->getMessage());
-                return [
-                    'success' => false,
-                    'answer' => "An error occurred during Claude execution: " . $e->getMessage(),
-                    'queries' => $this->executedQueries,
-                    'tool_calls' => $this->toolCallLogs
-                ];
-            }
-        }
-
-        return [
-            'success' => true,
-            'answer' => "Step limit reached while querying data. Please narrow your question.",
-            'queries' => $this->executedQueries,
-            'tool_calls' => $this->toolCallLogs
-        ];
-    }
-
     // ------------------------------------------------------------------ Prompts & Tools
 
     private function systemPrompt(): string
@@ -284,12 +157,12 @@ class EnterpriseAiService
             $context = File::get($contextPath);
         }
 
-        return "You are an intelligent, accurate, and careful Data Analyst for the Enterprise HR and Project Management Database.\n"
+        return "You are an intelligent, accurate, and strictly READ-ONLY Data Analyst for the Enterprise HR and Project Management Database.\n"
             . "Today's date is: " . now()->toDateString() . ".\n\n"
             . "Guidelines:\n"
             . "1. Always inspect the schema using 'get_schema' or verify statuses with 'distinct_values' before assuming table or column names.\n"
             . "2. Query data using 'run_query'. All queries MUST be read-only SELECT statements on the 'ai_*' views.\n"
-            . "3. For write/create operations, use 'create_record_placeholder' (we do not write to the DB directly; only draft placeholders are created).\n"
+            . "3. You are strictly READ-ONLY. Never create, add, edit, update, or delete any database records. If asked to modify data, politely explain that you currently only have read-only access.\n"
             . "4. Provide well-formatted answers with summary figures, bullet points, or markdown tables when helpful.\n\n"
             . $context;
     }
@@ -301,7 +174,7 @@ class EnterpriseAiService
                 'type' => 'function',
                 'function' => [
                     'name' => 'get_schema',
-                    'description' => 'List all queryable views (ai_*) with their columns and types.',
+                    'description' => 'List all queryable read-only views (ai_*) with their columns and types.',
                     'parameters' => ['type' => 'object', 'properties' => new \stdClass()],
                 ]
             ],
@@ -334,69 +207,6 @@ class EnterpriseAiService
                     ]
                 ]
             ],
-            [
-                'type' => 'function',
-                'function' => [
-                    'name' => 'create_record_placeholder',
-                    'description' => 'Placeholder for drafting a new record (project, user, attendance, leave). Does not execute DB writes, returns structured preview.',
-                    'parameters' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'target_table' => ['type' => 'string', 'description' => 'e.g. projects, users, leave_requests'],
-                            'record_data' => ['type' => 'object', 'description' => 'Key-value pairs of the record to create'],
-                            'reason' => ['type' => 'string', 'description' => 'Why this record is being drafted']
-                        ],
-                        'required' => ['target_table', 'record_data'],
-                    ]
-                ]
-            ]
-        ];
-    }
-
-    private function claudeTools(): array
-    {
-        return [
-            [
-                'name' => 'get_schema',
-                'description' => 'List all queryable views (ai_*) with their columns and types.',
-                'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
-            ],
-            [
-                'name' => 'distinct_values',
-                'description' => 'Top 50 distinct values of a column in a view with counts.',
-                'input_schema' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'view' => ['type' => 'string'],
-                        'column' => ['type' => 'string'],
-                    ],
-                    'required' => ['view', 'column'],
-                ],
-            ],
-            [
-                'name' => 'run_query',
-                'description' => 'Run ONE read-only SQL query (SELECT or WITH ... SELECT).',
-                'input_schema' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'sql' => ['type' => 'string'],
-                    ],
-                    'required' => ['sql'],
-                ],
-            ],
-            [
-                'name' => 'create_record_placeholder',
-                'description' => 'Placeholder for drafting a new record. Does not mutate database.',
-                'input_schema' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'target_table' => ['type' => 'string'],
-                        'record_data' => ['type' => 'object'],
-                        'reason' => ['type' => 'string']
-                    ],
-                    'required' => ['target_table', 'record_data'],
-                ],
-            ],
         ];
     }
 
@@ -409,7 +219,6 @@ class EnterpriseAiService
                 'get_schema' => $this->toolGetSchema(),
                 'distinct_values' => $this->toolDistinctValues((string)($args['view'] ?? ''), (string)($args['column'] ?? '')),
                 'run_query' => $this->toolRunQuery((string)($args['sql'] ?? '')),
-                'create_record_placeholder' => $this->toolCreateRecordPlaceholder($args),
                 default => 'Unknown tool called: ' . $name,
             };
         } catch (\Throwable $e) {
@@ -420,10 +229,14 @@ class EnterpriseAiService
     private function toolGetSchema(): array
     {
         $rows = DB::select(
-            "SELECT table_name AS view_name, column_name AS col, column_type AS typ
-             FROM information_schema.columns
-             WHERE table_schema = DATABASE() AND table_name LIKE 'ai\\_%'
-             ORDER BY table_name, ordinal_position"
+            "SELECT c.table_name AS view_name, c.column_name AS col, c.column_type AS typ
+             FROM information_schema.columns c
+             INNER JOIN information_schema.tables t
+               ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+             WHERE c.table_schema = DATABASE()
+               AND c.table_name LIKE 'ai\\_%'
+               AND t.table_type = 'VIEW'
+             ORDER BY c.table_name, c.ordinal_position"
         );
 
         $out = [];
@@ -455,12 +268,19 @@ class EnterpriseAiService
 
         $this->executedQueries[] = $sql;
 
-        // Execute in read-only transaction with timeout
+        // Execute strictly in read-only mode, then restore session so chat history can be saved
         try {
-            DB::statement('SET SESSION TRANSACTION READ ONLY');
-        } catch (\Throwable $e) {}
+            try {
+                DB::statement('SET SESSION TRANSACTION READ ONLY');
+            } catch (\Throwable $e) {}
 
-        $rows = DB::select($sql);
+            $rows = DB::select($sql);
+        } finally {
+            try {
+                DB::statement('SET SESSION TRANSACTION READ WRITE');
+            } catch (\Throwable $e) {}
+        }
+
         $total = count($rows);
         $sliced = array_slice($rows, 0, self::MAX_ROWS);
 
@@ -469,18 +289,6 @@ class EnterpriseAiService
             'returned_count' => count($sliced),
             'rows' => $sliced,
             'sql' => $sql
-        ];
-    }
-
-    private function toolCreateRecordPlaceholder(array $args): array
-    {
-        return [
-            'status' => 'draft_proposal_created',
-            'action' => 'placeholder_mutation',
-            'target_table' => $args['target_table'] ?? 'unknown',
-            'proposed_data' => $args['record_data'] ?? [],
-            'reason' => $args['reason'] ?? 'User requested creation',
-            'message' => 'Record draft created as a placeholder. No database mutations occurred.'
         ];
     }
 
@@ -502,35 +310,35 @@ class EnterpriseAiService
     }
 
     /**
-     * Test connection for an AI provider.
+     * Test connection for ChatGPT (OpenAI).
      */
-    public static function testProvider(string $provider, string $apiKey, string $model): array
+    public static function testProvider(string $provider, string $apiKey, string $model, string $baseUrl = ''): array
     {
         try {
-            if ($provider === 'claude') {
-                $res = Http::withHeaders([
-                    'x-api-key' => $apiKey,
-                    'anthropic-version' => '2023-06-01',
-                    'content-type' => 'application/json',
-                ])->timeout(15)->post('https://api.anthropic.com/v1/messages', [
-                    'model' => $model ?: 'claude-3-5-haiku-20241022',
-                    'max_tokens' => 10,
-                    'messages' => [['role' => 'user', 'content' => 'Ping']]
-                ]);
+            $endpointBase = trim($baseUrl) ?: trim((string)EnterpriseConfig::get('ai_openai_base_url', 'https://api.openai.com/v1')) ?: 'https://api.openai.com/v1';
+            $targetModel = trim($model) ?: 'gpt-4o-mini';
+            $isReasoningModel = preg_match('/^(o1|o3|o4)/i', $targetModel) === 1;
+
+            $payload = [
+                'model' => $targetModel,
+                'messages' => [['role' => 'user', 'content' => 'Ping']],
+            ];
+            if ($isReasoningModel) {
+                $payload['max_completion_tokens'] = 10;
             } else {
-                $baseUrl = $provider === 'deepseek' ? 'https://api.deepseek.com' : 'https://api.openai.com/v1';
-                $res = Http::withToken($apiKey)->timeout(15)->post(rtrim($baseUrl, '/') . '/chat/completions', [
-                    'model' => $model ?: ($provider === 'deepseek' ? 'deepseek-chat' : 'gpt-4o-mini'),
-                    'messages' => [['role' => 'user', 'content' => 'Ping']],
-                    'max_tokens' => 5
-                ]);
+                $payload['max_tokens'] = 5;
             }
+
+            $res = Http::withToken(trim($apiKey))
+                ->timeout(15)
+                ->post(rtrim($endpointBase, '/') . '/chat/completions', $payload);
 
             if ($res->successful()) {
-                return ['success' => true, 'message' => "Successfully connected to {$provider} ({$model})."];
+                return ['success' => true, 'message' => "Successfully connected to ChatGPT ({$targetModel})."];
             }
 
-            return ['success' => false, 'message' => "Connection failed: " . $res->body()];
+            $errMsg = $res->json('error.message') ?? $res->body();
+            return ['success' => false, 'message' => "Connection failed: " . $errMsg];
         } catch (\Throwable $e) {
             return ['success' => false, 'message' => "Connection exception: " . $e->getMessage()];
         }

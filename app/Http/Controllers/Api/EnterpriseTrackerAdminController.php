@@ -57,7 +57,11 @@ class EnterpriseTrackerAdminController extends Controller
         ])
             ->where('status', 'active')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->each(function ($u) {
+                $u->setAttribute('ui_mode', 'with_ui');
+                $u->setAttribute('action_modes', EnterpriseAgentController::getUserActionModes((int) $u->id, $u->screenshot_consent));
+            });
 
         $tzOffsetSec = Carbon::now(config('app.timezone'))->offset;
 
@@ -117,23 +121,32 @@ class EnterpriseTrackerAdminController extends Controller
 
     public function updateUserPolicy(Request $request, User $user, AblyService $ably)
     {
-        $patch = [];
-        if ($request->has('ui_mode')) $patch['ui_mode'] = $request->input('ui_mode');
+        $patch = ['ui_mode' => 'with_ui'];
         if ($request->has('capture_mode')) $patch['capture_mode'] = $request->input('capture_mode');
         if ($request->has('logout_protected')) $patch['logout_restriction'] = (bool) $request->input('logout_protected');
         if ($request->has('screenshot_consent')) $patch['screenshot_consent'] = $request->input('screenshot_consent');
         if ($request->has('privacy_blur')) $patch['privacy_blur'] = (bool) $request->input('privacy_blur');
         if ($request->has('ip_policy')) $patch['ip_policy'] = $request->input('ip_policy');
 
-        if (!empty($patch)) {
-            $user->update($patch);
+        $actionModes = EnterpriseAgentController::getUserActionModes((int) $user->id, $user->screenshot_consent);
+        if (is_array($request->input('action_modes'))) {
+            $actionModes = EnterpriseAgentController::saveUserActionModes((int) $user->id, $request->input('action_modes'));
+            $patch['screenshot_consent'] = $actionModes['periodic_screenshot'];
+        } elseif ($request->has('screenshot_consent')) {
+            $actionModes['periodic_screenshot'] = $request->input('screenshot_consent');
+            $actionModes['instant_screenshot'] = $request->input('screenshot_consent');
+            $actionModes = EnterpriseAgentController::saveUserActionModes((int) $user->id, $actionModes);
         }
 
+        $user->update($patch);
+
         $pushData = [
-            'ui_mode' => $user->ui_mode ?? 'with_ui',
+            'ui_mode' => 'with_ui',
             'capture_mode' => $user->capture_mode ?? 'combined',
             'logout_protected' => (bool) ($user->logout_restriction ?? true),
-            'screenshot_consent' => ($user->ui_mode ?? 'with_ui') === 'silent' ? 'silent' : ($user->screenshot_consent ?? 'silent'),
+            'screenshot_consent' => $actionModes['periodic_screenshot'],
+            'call_mode' => $actionModes['voice_call'] === 'ask' ? 'ring_to_accept' : 'auto_connect',
+            'action_modes' => $actionModes,
             'privacy_blur' => (bool) ($user->privacy_blur ?? false),
             'ip_policy' => $user->ip_policy ?? ['mode' => 'office_only', 'inherit_global_ips' => true, 'user_allowed_ips' => []],
         ];
@@ -142,7 +155,9 @@ class EnterpriseTrackerAdminController extends Controller
             $ably->publish(self::CHANNEL_PREFIX . ":device:{$m->machine_id}", 'config-updated', $pushData);
         }
 
-        return response()->json(['ok' => true, 'user' => $user->fresh()]);
+        $fresh = $user->fresh();
+        $fresh->setAttribute('action_modes', $actionModes);
+        return response()->json(['ok' => true, 'user' => $fresh]);
     }
 
     public function assignMachine(Request $request)
@@ -150,7 +165,7 @@ class EnterpriseTrackerAdminController extends Controller
         $data = $request->validate([
             'machine_id' => 'required|string',
             'user_id' => 'required|integer|exists:users,id',
-            'ui_mode' => 'nullable|in:with_ui,silent',
+            'ui_mode' => 'nullable|in:with_ui',
             'auto_login' => 'nullable|boolean',
         ]);
 

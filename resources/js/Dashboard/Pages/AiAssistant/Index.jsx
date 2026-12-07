@@ -51,15 +51,11 @@ const AiAssistantIndex = ({ activeProvider, models, initialConversations = [] })
   const currentModel = models?.[activeProvider] || "gpt-4o";
 
   const providerLabels = {
-    openai: "OpenAI",
-    deepseek: "DeepSeek",
-    claude: "Claude",
+    openai: "ChatGPT (OpenAI)",
   };
 
   const providerColors = {
     openai: "#10a37f",
-    deepseek: "#4f46e5",
-    claude: "#d97706",
   };
 
   const scrollToBottom = () => {

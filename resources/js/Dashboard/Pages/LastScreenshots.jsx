@@ -6,6 +6,7 @@ import {
   VideoCameraOutlined,
   ReloadOutlined,
   PhoneOutlined,
+  AudioOutlined,
   DesktopOutlined,
   EyeInvisibleOutlined,
   SettingOutlined,
@@ -34,6 +35,7 @@ const LastScreenshots = () => {
     deleteScreenshots,
     openLiveView,
     startVoiceCall,
+    startListenMode,
     trackerSettings,
     setSettingsModalOpen,
   } = useTrackerRealtime();
@@ -324,7 +326,7 @@ const LastScreenshots = () => {
                           Live
                         </Button>
                       </Tooltip>
-                      <Tooltip title="Direct Voice Talk">
+                      <Tooltip title="Direct Voice Talk (2-Way)">
                         <Button
                           size="small"
                           style={isOnline ? { background: "#16a34a", borderColor: "#16a34a", color: "#fff" } : undefined}
@@ -333,6 +335,17 @@ const LastScreenshots = () => {
                           onClick={() => startVoiceCall(user)}
                         >
                           Talk
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title="Listen (1-Way Audio — Lights Up Header Mic Icon)">
+                        <Button
+                          size="small"
+                          style={isOnline ? { background: "#7c3aed", borderColor: "#7c3aed", color: "#fff" } : undefined}
+                          icon={<AudioOutlined />}
+                          disabled={!isOnline}
+                          onClick={() => startListenMode(user)}
+                        >
+                          Listen
                         </Button>
                       </Tooltip>
                     </Space>

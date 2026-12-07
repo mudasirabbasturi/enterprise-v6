@@ -42,10 +42,17 @@ function mapUser(u) {
     ip: primary?.ip_address || "—",
     appVersion: primary?.app_version || "3.2.1",
     runnerStatus: primary?.runner_status || "unassigned",
-    uiMode: u.ui_mode || "with_ui",
+    uiMode: "with_ui",
     captureMode: u.capture_mode || "combined",
     logoutProtected: u.logout_restriction !== undefined ? Boolean(u.logout_restriction) : true,
-    screenshotConsent: u.screenshot_consent || "silent",
+    screenshotConsent: u.action_modes?.periodic_screenshot || u.screenshot_consent || "silent",
+    actionModes: {
+      periodic_screenshot: u.action_modes?.periodic_screenshot || u.screenshot_consent || "silent",
+      instant_screenshot: u.action_modes?.instant_screenshot || u.screenshot_consent || "silent",
+      live_screen: u.action_modes?.live_screen || "silent",
+      voice_call: u.action_modes?.voice_call || "notify",
+      remote_listen: u.action_modes?.remote_listen || "notify",
+    },
     privacyBlur: Boolean(u.privacy_blur),
     ipPolicy: {
       mode: ipPol.mode || "office_only",
@@ -116,6 +123,7 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
   const [pendingAuthActions, setPendingAuthActions] = useState({});
   const [liveViewUser, setLiveViewUser] = useState(null);
   const [voiceCallUser, setVoiceCallUser] = useState(null);
+  const [voiceCallMode, setVoiceCallMode] = useState("audio_only");
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const ablyConnRef = useRef(null);
 
@@ -249,6 +257,7 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
       if (patch.captureMode !== undefined) payload.capture_mode = patch.captureMode;
       if (patch.logoutProtected !== undefined) payload.logout_protected = patch.logoutProtected;
       if (patch.screenshotConsent !== undefined) payload.screenshot_consent = patch.screenshotConsent;
+      if (patch.actionModes !== undefined) payload.action_modes = patch.actionModes;
       if (patch.privacyBlur !== undefined) payload.privacy_blur = patch.privacyBlur;
       if (patch.ipPolicy !== undefined) {
         payload.ip_policy = {
@@ -527,6 +536,7 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
     pendingAuthActions,
     liveViewUser,
     voiceCallUser,
+    voiceCallMode,
     settingsModalOpen,
     setSettingsModalOpen,
     refreshData,
@@ -554,9 +564,18 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
     closeLiveView: () => setLiveViewUser(null),
     startVoiceCall: (u) => {
       setLiveViewUser(null);
+      setVoiceCallMode("audio_only");
       setVoiceCallUser(u);
     },
-    endVoiceCall: () => setVoiceCallUser(null),
+    startListenMode: (u) => {
+      setLiveViewUser(null);
+      setVoiceCallMode("listen_only");
+      setVoiceCallUser(u);
+    },
+    endVoiceCall: () => {
+      setVoiceCallUser(null);
+      setVoiceCallMode("audio_only");
+    },
     getAblyClient,
   };
 

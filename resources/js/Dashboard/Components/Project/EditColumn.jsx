@@ -66,7 +66,17 @@ const EditColumn = forwardRef(
 
         // Update table row data if needed
         setRowData?.((prev) =>
-          prev.map((row) => (row.id === data.project.id ? data.project : row))
+          prev.map((row) =>
+            row.id === data.project.id
+              ? {
+                  ...row,
+                  ...data.project,
+                  project_team_members:
+                    data.project.project_team_members ?? row.project_team_members,
+                  client: data.project.client ?? row.client,
+                }
+              : row
+          )
         );
 
         onClose();

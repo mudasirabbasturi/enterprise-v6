@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { router } from "@inertiajs/react";
-import { Drawer, notification, usePage } from "@shared/ui";
+import { Drawer, Modal, Button, notification, usePage } from "@shared/ui";
 
 // Lazy-load Project Component
 const ProjectHeader = lazy(() => import("@component/Project/ProjectHeader"));
@@ -134,6 +134,25 @@ const Index = ({ projects, clients }) => {
     return () => window.removeEventListener('project-data-changed', handleProjectChange);
   }, []);
 
+  const isModalMode = ["EditColumn", "JoinProject", "EditJoinProject"].includes(drawerMode);
+
+  const activeTitle =
+    drawerMode === "add"
+      ? "Add Project"
+      : drawerMode === "edit"
+      ? "Edit Project"
+      : drawerMode === "view"
+      ? "View Project"
+      : drawerMode === "JoinProject"
+      ? "Join Project Task"
+      : drawerMode === "EditJoinProject"
+      ? "Update Project Task"
+      : drawerMode === "ViewJoinMemberDetail"
+      ? "View Members Detail"
+      : drawerMode === "EditColumn"
+      ? "Edit Inline Column Value"
+      : "Add / Edit Points";
+
   {
     /** Flash Messages End */
   }
@@ -219,74 +238,104 @@ const Index = ({ projects, clients }) => {
         )}
       </div>
 
-      <Drawer
-        title={
-          drawerMode === "add"
-            ? "Add Project"
-            : drawerMode === "edit"
-            ? "Edi Project"
-            : drawerMode === "view"
-            ? "View Project"
-            : drawerMode === "JoinProject"
-            ? "Join Project Task"
-            : drawerMode === "EditJoinProject"
-            ? "Update Project Task"
-            : drawerMode === "ViewJoinMemberDetail"
-            ? "View Members Detail"
-            : drawerMode === "EditColumn"
-            ? "Edit Inline Column Value"
-            : "Add / Edit Points"
+      {/* Animated Centered Ant Design Modal for Inline Column Edit, Join Project & Edit Join Project */}
+      <Modal
+        title={activeTitle}
+        open={open && isModalMode}
+        onCancel={onClose}
+        centered
+        destroyOnClose
+        maskClosable={false}
+        width={drawerMode === "EditColumn" ? 680 : 620}
+        footer={
+          drawerMode === "EditColumn"
+            ? [
+                <Button key="cancel" onClick={onClose} disabled={loading}>
+                  Cancel
+                </Button>,
+                <Button key="submit" type="primary" loading={loading} onClick={handleParentSubmit}>
+                  Save Changes
+                </Button>,
+              ]
+            : null
         }
+      >
+        {open && isModalMode && (
+          <Suspense fallback={<div style={{ padding: 20, textAlign: "center" }}>Loading...</div>}>
+            {drawerMode === "EditColumn" ? (
+              <EditColumn
+                setParentLoading={setLoading}
+                ref={childRef}
+                field={selectedProject?.field}
+                value={selectedProject?.value}
+                id={selectedProject?.id}
+                clients={clients}
+                onClose={onClose}
+                setRowData={setRowData}
+                api={api}
+              />
+            ) : drawerMode === "JoinProject" ? (
+              <JoinProject
+                setParentLoading={setLoading}
+                ref={childRef}
+                project={selectedProject}
+                onClose={onClose}
+                setRowData={setRowData}
+                api={api}
+              />
+            ) : drawerMode === "EditJoinProject" ? (
+              <EditJoinProject
+                setParentLoading={setLoading}
+                ref={childRef}
+                project={selectedProject}
+                onClose={onClose}
+              />
+            ) : null}
+          </Suspense>
+        )}
+      </Modal>
+
+      {/* Smooth Animated Drawer for Add Project, Edit Project, View Project, View Members Detail & Points */}
+      <Drawer
+        title={activeTitle}
         closable={false}
         maskClosable={false}
         placement="left"
         width={"90%"}
         onClose={onClose}
-        open={open}
+        open={open && !isModalMode}
+        styles={{
+          body: {
+            background: ["add", "edit"].includes(drawerMode) ? "#f8fafc" : "#ffffff",
+            padding: ["add", "edit"].includes(drawerMode) ? 18 : 24,
+          },
+        }}
         extra={
           [
             "view",
-            "JoinProject",
-            "EditJoinProject",
             "ViewJoinMemberDetail",
             "AddEditPoint",
           ].includes(drawerMode) ? (
-            <button
-              className="btn btn-primary btn-sm"
-              onClick={onClose}
-              disabled={loading}
-            >
+            <Button type="primary" size="small" onClick={onClose} disabled={loading}>
               Close
-            </button>
+            </Button>
           ) : (
-            <>
-              <button
-                className="btn btn-primary btn-sm me-2"
-                disabled={loading}
-                onClick={onClose}
-              >
+            <div style={{ display: "flex", gap: 8 }}>
+              <Button size="small" disabled={loading} onClick={onClose}>
                 Cancel
-              </button>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={handleParentSubmit}
-                disabled={loading}
-              >
+              </Button>
+              <Button type="primary" size="small" loading={loading} onClick={handleParentSubmit}>
                 {drawerMode === "add"
                   ? "Add Project"
                   : drawerMode === "edit"
                   ? "Save Changes"
-                  : drawerMode === "EditColumn"
-                  ? "Save Changes"
                   : "Close"}
-              </button>
-            </>
+              </Button>
+            </div>
           )
         }
-        motion={false}
-        maskMotion={false}
       >
-        {open && (
+        {open && !isModalMode && (
           <Suspense fallback={<div>Loading...</div>}>
             {drawerMode === "add" ? (
               <AddProject
@@ -309,36 +358,8 @@ const Index = ({ projects, clients }) => {
               />
             ) : drawerMode === "view" ? (
               <ViewProject onClose={onClose} selectedProject={selectedProject} />
-            ) : drawerMode === "JoinProject" ? (
-              <JoinProject
-                setParentLoading={setLoading}
-                ref={childRef}
-                project={selectedProject}
-                onClose={onClose}
-                setRowData={setRowData}
-                api={api}
-              />
-            ) : drawerMode === "EditJoinProject" ? (
-              <EditJoinProject
-                setParentLoading={setLoading}
-                ref={childRef}
-                project={selectedProject}
-                onClose={onClose}
-              />
             ) : drawerMode === "ViewJoinMemberDetail" ? (
               <ViewJoinProject onClose={onClose} project={selectedProject} />
-            ) : drawerMode === "EditColumn" ? (
-              <EditColumn
-                setParentLoading={setLoading}
-                ref={childRef}
-                field={selectedProject?.field}
-                value={selectedProject?.value}
-                id={selectedProject?.id}
-                clients={clients}
-                onClose={onClose}
-                setRowData={setRowData}
-                api={api}
-              />
             ) : drawerMode === "AddEditPoint" ? (
               <AddEditPoint
                 member_id={selectedProject?.member_id}

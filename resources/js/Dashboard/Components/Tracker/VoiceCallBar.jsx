@@ -19,10 +19,12 @@ function parseAblyPayload(raw) {
 }
 
 const VoiceCallBar = () => {
-  const { voiceCallUser, endVoiceCall, getAblyClient } = useTrackerRealtime();
+  const { voiceCallUser, voiceCallMode, endVoiceCall, getAblyClient } = useTrackerRealtime();
+  const isListenOnly = voiceCallMode === "listen_only";
   const audioRef = useRef(null);
   const localStreamRef = useRef(null);
   const [status, setStatus] = useState("connecting");
+  const [errorMsg, setErrorMsg] = useState("");
   const [muted, setMuted] = useState(false);
 
   useEffect(() => {
@@ -31,11 +33,12 @@ const VoiceCallBar = () => {
     if (!ably) return;
 
     let cancelled = false;
-    const sessionId = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const sessionId = `${isListenOnly ? "listen" : "voice"}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const channel = ably.channels.get(`tenant:1:device:${voiceCallUser.machineId}`);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
 
     setStatus("connecting");
+    setErrorMsg("");
     setMuted(false);
 
     pc.createDataChannel("control");
@@ -54,6 +57,7 @@ const VoiceCallBar = () => {
       const payload = parseAblyPayload(msg?.data);
       if (payload.session_id !== sessionId) return;
       if (payload.error) {
+        setErrorMsg(String(payload.error));
         setStatus("error");
         return;
       }
@@ -63,13 +67,19 @@ const VoiceCallBar = () => {
 
     (async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
+        if (isListenOnly) {
+          // One-way audio: Admin listens only (no admin mic requested)
+          pc.addTransceiver("audio", { direction: "recvonly" });
+        } else {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          if (cancelled) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          localStreamRef.current = stream;
+          stream.getTracks().forEach((t) => pc.addTrack(t, stream));
         }
-        localStreamRef.current = stream;
-        stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+
         await channel.attach();
         if (cancelled) return;
         channel.subscribe("rtc-answer", onAnswer);
@@ -91,11 +101,14 @@ const VoiceCallBar = () => {
           session_id: sessionId,
           type: pc.localDescription.type,
           sdp: pc.localDescription.sdp,
-          mode: "audio_only",
+          mode: isListenOnly ? "listen_only" : "audio_only",
           caller_name: "Admin",
         });
-      } catch {
-        if (!cancelled) setStatus("error");
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMsg(err?.message || "Connection failed");
+          setStatus("error");
+        }
       }
     })();
 
@@ -104,9 +117,10 @@ const VoiceCallBar = () => {
       channel.publish("rtc-stop", { session_id: sessionId }).catch(() => {});
       channel.unsubscribe("rtc-answer", onAnswer);
       localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
       pc.close();
     };
-  }, [voiceCallUser, getAblyClient]);
+  }, [voiceCallUser, isListenOnly, getAblyClient]);
 
   if (!voiceCallUser) return null;
 
@@ -132,13 +146,16 @@ const VoiceCallBar = () => {
       }}
     >
       <Space size={12}>
-        <Tag color={status === "live" ? "green" : status === "error" ? "red" : "processing"} style={{ margin: 0 }}>
-          {status === "live" ? "● LIVE TALK" : status.toUpperCase()}
+        <Tag color={status === "live" ? (isListenOnly ? "purple" : "green") : status === "error" ? "red" : "processing"} style={{ margin: 0 }}>
+          {status === "live" ? (isListenOnly ? "● LISTENING" : "● LIVE TALK") : status.toUpperCase()}
         </Tag>
         <span style={{ fontWeight: 700 }}>{voiceCallUser.name}</span>
-        <Button size="small" icon={muted ? <AudioMutedOutlined /> : <AudioOutlined />} onClick={toggleMute}>
-          {muted ? "Unmute" : "Mute"}
-        </Button>
+        {errorMsg && <span style={{ fontSize: 11, color: "#fca5a5" }}>{errorMsg}</span>}
+        {!isListenOnly && (
+          <Button size="small" icon={muted ? <AudioMutedOutlined /> : <AudioOutlined />} onClick={toggleMute}>
+            {muted ? "Unmute" : "Mute"}
+          </Button>
+        )}
         <Button size="small" danger type="primary" icon={<PhoneOutlined />} onClick={endVoiceCall}>
           End
         </Button>

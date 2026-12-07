@@ -17,7 +17,7 @@ class AiAssistantController extends Controller
      */
     public function index(Request $request)
     {
-        $activeProvider = EnterpriseConfig::get('ai_active_provider', 'openai');
+        $activeProvider = 'openai';
         $userId = auth()->id() ?? 1;
 
         $conversations = DB::table('ai_conversations as c')
@@ -28,13 +28,11 @@ class AiAssistantController extends Controller
             ->orderByDesc('c.updated_at')
             ->limit(50)
             ->get();
-        
+
         return Inertia::render('Pages/AiAssistant/Index', [
             'activeProvider' => $activeProvider,
             'models' => [
                 'openai' => EnterpriseConfig::get('ai_openai_model', 'gpt-4o'),
-                'deepseek' => EnterpriseConfig::get('ai_deepseek_model', 'deepseek-chat'),
-                'claude' => EnterpriseConfig::get('ai_claude_model', 'claude-3-7-sonnet-20250219'),
             ],
             'initialConversations' => $conversations,
         ]);
@@ -54,8 +52,8 @@ class AiAssistantController extends Controller
         $userId = auth()->id() ?? 1;
         $question = trim($request->input('question'));
         $conversationId = (int)$request->input('conversation_id', 0);
-        $activeProvider = EnterpriseConfig::get('ai_active_provider', 'openai');
-        $activeModel = EnterpriseConfig::get("ai_{$activeProvider}_model", 'gpt-4o');
+        $activeProvider = 'openai';
+        $activeModel = EnterpriseConfig::get('ai_openai_model', 'gpt-4o');
 
         // 1. Create conversation if new
         $isNewConversation = false;
@@ -226,73 +224,57 @@ class AiAssistantController extends Controller
     }
 
     /**
-     * Display AI Models & Settings page (under Settings group)
+     * Display AI Models & Settings page (ChatGPT / OpenAI only)
      */
     public function settingsIndex()
     {
         return Inertia::render('Pages/Settings/AiModelsSettings', [
             'settings' => [
-                'active_provider' => EnterpriseConfig::get('ai_active_provider', 'openai'),
-                
                 'openai_key' => EnterpriseConfig::get('ai_openai_key', ''),
                 'openai_model' => EnterpriseConfig::get('ai_openai_model', 'gpt-4o'),
                 'openai_base_url' => EnterpriseConfig::get('ai_openai_base_url', 'https://api.openai.com/v1'),
-
-                'deepseek_key' => EnterpriseConfig::get('ai_deepseek_key', ''),
-                'deepseek_model' => EnterpriseConfig::get('ai_deepseek_model', 'deepseek-chat'),
-                'deepseek_base_url' => EnterpriseConfig::get('ai_deepseek_base_url', 'https://api.deepseek.com'),
-
-                'claude_key' => EnterpriseConfig::get('ai_claude_key', ''),
-                'claude_model' => EnterpriseConfig::get('ai_claude_model', 'claude-3-7-sonnet-20250219'),
             ]
         ]);
     }
 
     /**
-     * Save AI Model Settings
+     * Save ChatGPT (OpenAI) Model Settings
      */
     public function updateSettings(Request $request)
     {
         $validated = $request->validate([
-            'active_provider' => 'required|in:openai,deepseek,claude',
-            
             'openai_key' => 'nullable|string',
             'openai_model' => 'nullable|string',
             'openai_base_url' => 'nullable|string',
-
-            'deepseek_key' => 'nullable|string',
-            'deepseek_model' => 'nullable|string',
-            'deepseek_base_url' => 'nullable|string',
-
-            'claude_key' => 'nullable|string',
-            'claude_model' => 'nullable|string',
         ]);
 
+        EnterpriseConfig::set('ai_active_provider', 'openai');
         foreach ($validated as $k => $v) {
-            EnterpriseConfig::set('ai_' . $k, (string)($v ?? ''));
+            EnterpriseConfig::set('ai_' . $k, trim((string)($v ?? '')));
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'AI Model configurations saved successfully.'
+            'message' => 'ChatGPT (OpenAI) configuration saved successfully.'
         ]);
     }
 
     /**
-     * Test live connectivity with an AI Provider
+     * Test live connectivity with ChatGPT (OpenAI)
      */
     public function testProvider(Request $request)
     {
         $request->validate([
-            'provider' => 'required|in:openai,deepseek,claude',
             'api_key' => 'required|string',
-            'model' => 'nullable|string'
+            'model' => 'nullable|string',
+            'base_url' => 'nullable|string',
         ]);
 
         $res = EnterpriseAiService::testProvider(
-            $request->provider,
-            $request->api_key,
-            $request->model ?? ''
+            'openai',
+            trim($request->api_key),
+            trim((string)($request->model ?? '')),
+            trim((string)($request->base_url ?? ''))
         );
 
         return response()->json($res);
