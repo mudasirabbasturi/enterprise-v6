@@ -61,6 +61,11 @@ class EnterpriseTrackerAdminController extends Controller
             ->each(function ($u) {
                 $u->setAttribute('ui_mode', 'with_ui');
                 $u->setAttribute('action_modes', EnterpriseAgentController::getUserActionModes((int) $u->id, $u->screenshot_consent));
+                $overrides = EnterpriseAgentController::getUserOverrides((int) $u->id);
+                $u->setAttribute('screenshot_interval_override', $overrides['screenshot_interval']);
+                $u->setAttribute('preferred_input_device', $overrides['preferred_input_device']);
+                $u->setAttribute('preferred_output_device', $overrides['preferred_output_device']);
+                $u->setAttribute('audio_info', EnterpriseAgentController::getUserAudioInfo((int) $u->id));
             });
 
         $tzOffsetSec = Carbon::now(config('app.timezone'))->offset;
@@ -138,7 +143,25 @@ class EnterpriseTrackerAdminController extends Controller
             $actionModes = EnterpriseAgentController::saveUserActionModes((int) $user->id, $actionModes);
         }
 
+        $overrides = EnterpriseAgentController::getUserOverrides((int) $user->id);
+        $overridePatch = [];
+        if ($request->has('screenshot_interval_override')) {
+            $overridePatch['screenshot_interval'] = $request->input('screenshot_interval_override');
+        }
+        if ($request->has('preferred_input_device')) {
+            $overridePatch['preferred_input_device'] = $request->input('preferred_input_device');
+        }
+        if ($request->has('preferred_output_device')) {
+            $overridePatch['preferred_output_device'] = $request->input('preferred_output_device');
+        }
+        if (!empty($overridePatch)) {
+            $overrides = EnterpriseAgentController::saveUserOverrides((int) $user->id, $overridePatch);
+        }
+
         $user->update($patch);
+
+        $globalSettings = EnterpriseAgentController::getSettings();
+        $effectiveInterval = $overrides['screenshot_interval'] ?? (int) ($globalSettings['screenshot_interval'] ?? 120);
 
         $pushData = [
             'ui_mode' => 'with_ui',
@@ -147,6 +170,9 @@ class EnterpriseTrackerAdminController extends Controller
             'screenshot_consent' => $actionModes['periodic_screenshot'],
             'call_mode' => $actionModes['voice_call'] === 'ask' ? 'ring_to_accept' : 'auto_connect',
             'action_modes' => $actionModes,
+            'screenshot_interval' => $effectiveInterval,
+            'preferred_input_device' => $overrides['preferred_input_device'],
+            'preferred_output_device' => $overrides['preferred_output_device'],
             'privacy_blur' => (bool) ($user->privacy_blur ?? false),
             'ip_policy' => $user->ip_policy ?? ['mode' => 'office_only', 'inherit_global_ips' => true, 'user_allowed_ips' => []],
         ];
@@ -157,6 +183,10 @@ class EnterpriseTrackerAdminController extends Controller
 
         $fresh = $user->fresh();
         $fresh->setAttribute('action_modes', $actionModes);
+        $fresh->setAttribute('screenshot_interval_override', $overrides['screenshot_interval']);
+        $fresh->setAttribute('preferred_input_device', $overrides['preferred_input_device']);
+        $fresh->setAttribute('preferred_output_device', $overrides['preferred_output_device']);
+        $fresh->setAttribute('audio_info', EnterpriseAgentController::getUserAudioInfo((int) $user->id));
         return response()->json(['ok' => true, 'user' => $fresh]);
     }
 

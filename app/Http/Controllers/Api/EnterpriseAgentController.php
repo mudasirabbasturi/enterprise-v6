@@ -433,6 +433,9 @@ class EnterpriseAgentController extends Controller
         ]);
 
         $user = $request->user();
+        if (is_array($request->input('audio_info'))) {
+            self::saveUserAudioInfo((int) $user->id, $request->input('audio_info'));
+        }
         foreach ($data['segments'] as $seg) {
             try {
                 $isIdle = isset($seg['is_idle'])
@@ -487,8 +490,8 @@ class EnterpriseAgentController extends Controller
             'periodic_screenshot' => $periodic,
             'instant_screenshot' => $instant,
             'live_screen' => in_array($saved['live_screen'] ?? null, ['silent', 'notify', 'ask'], true) ? $saved['live_screen'] : 'silent',
-            'voice_call' => in_array($saved['voice_call'] ?? null, ['notify', 'ask'], true) ? $saved['voice_call'] : 'notify',
-            'remote_listen' => in_array($saved['remote_listen'] ?? null, ['notify', 'ask'], true) ? $saved['remote_listen'] : 'notify',
+            'voice_call' => in_array($saved['voice_call'] ?? null, ['silent', 'notify', 'ask'], true) ? $saved['voice_call'] : 'silent',
+            'remote_listen' => in_array($saved['remote_listen'] ?? null, ['silent', 'notify', 'ask'], true) ? $saved['remote_listen'] : 'silent',
         ];
     }
 
@@ -502,12 +505,83 @@ class EnterpriseAgentController extends Controller
             'periodic_screenshot' => in_array($modes['periodic_screenshot'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['periodic_screenshot'] : 'silent',
             'instant_screenshot' => in_array($modes['instant_screenshot'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['instant_screenshot'] : 'silent',
             'live_screen' => in_array($modes['live_screen'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['live_screen'] : 'silent',
-            'voice_call' => in_array($modes['voice_call'] ?? null, ['notify', 'ask'], true) ? $modes['voice_call'] : 'notify',
-            'remote_listen' => in_array($modes['remote_listen'] ?? null, ['notify', 'ask'], true) ? $modes['remote_listen'] : 'notify',
+            'voice_call' => in_array($modes['voice_call'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['voice_call'] : 'silent',
+            'remote_listen' => in_array($modes['remote_listen'] ?? null, ['silent', 'notify', 'ask'], true) ? $modes['remote_listen'] : 'silent',
         ];
         $all[(string) $userId] = $clean;
         EnterpriseConfig::set('tracker_user_action_modes', $all);
         return $clean;
+    }
+
+    /**
+     * Per-user standalone overrides (screenshot_interval, preferred_input_device, preferred_output_device).
+     * Stored in enterprise_configs so zero DB schema migrations are required.
+     */
+    public static function getUserOverrides(int $userId): array
+    {
+        $all = EnterpriseConfig::get('tracker_user_overrides', []);
+        $saved = is_array($all) && isset($all[(string) $userId]) && is_array($all[(string) $userId])
+            ? $all[(string) $userId]
+            : [];
+
+        $interval = isset($saved['screenshot_interval']) && $saved['screenshot_interval'] !== '' && $saved['screenshot_interval'] !== null
+            ? max(15, min(3600, (int) $saved['screenshot_interval']))
+            : null;
+
+        return [
+            'screenshot_interval' => $interval,
+            'preferred_input_device' => (string) ($saved['preferred_input_device'] ?? 'auto') ?: 'auto',
+            'preferred_output_device' => (string) ($saved['preferred_output_device'] ?? 'auto') ?: 'auto',
+        ];
+    }
+
+    public static function saveUserOverrides(int $userId, array $input): array
+    {
+        $all = EnterpriseConfig::get('tracker_user_overrides', []);
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $current = self::getUserOverrides($userId);
+
+        if (array_key_exists('screenshot_interval', $input)) {
+            $raw = $input['screenshot_interval'];
+            $current['screenshot_interval'] = ($raw === null || $raw === '' || (int) $raw <= 0)
+                ? null
+                : max(15, min(3600, (int) $raw));
+        }
+        if (array_key_exists('preferred_input_device', $input)) {
+            $val = trim((string) ($input['preferred_input_device'] ?? 'auto'));
+            $current['preferred_input_device'] = $val !== '' ? $val : 'auto';
+        }
+        if (array_key_exists('preferred_output_device', $input)) {
+            $val = trim((string) ($input['preferred_output_device'] ?? 'auto'));
+            $current['preferred_output_device'] = $val !== '' ? $val : 'auto';
+        }
+
+        $all[(string) $userId] = $current;
+        EnterpriseConfig::set('tracker_user_overrides', $all);
+        return $current;
+    }
+
+    public static function getUserAudioInfo(int $userId): ?array
+    {
+        $all = EnterpriseConfig::get('tracker_user_audio_info', []);
+        if (is_array($all) && isset($all[(string) $userId]) && is_array($all[(string) $userId])) {
+            return $all[(string) $userId];
+        }
+        return null;
+    }
+
+    public static function saveUserAudioInfo(int $userId, array $audioInfo): void
+    {
+        $all = EnterpriseConfig::get('tracker_user_audio_info', []);
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $all[(string) $userId] = array_merge($audioInfo, [
+            'updated_at' => now()->toIso8601String(),
+        ]);
+        EnterpriseConfig::set('tracker_user_audio_info', $all);
     }
 
     private function buildAgentConfig(User $user, ?TrackerMachine $machine): array
@@ -517,6 +591,8 @@ class EnterpriseAgentController extends Controller
             ? $user->ip_policy
             : ['mode' => 'office_only', 'inherit_global_ips' => true, 'user_allowed_ips' => []];
         $actionModes = self::getUserActionModes((int) $user->id, $user->screenshot_consent);
+        $overrides = self::getUserOverrides((int) $user->id);
+        $effectiveInterval = $overrides['screenshot_interval'] ?? (int) ($settings['screenshot_interval'] ?? 120);
 
         return [
             'machine_id' => $machine?->machine_id,
@@ -528,7 +604,9 @@ class EnterpriseAgentController extends Controller
             'notification_sound_enabled' => (bool) ($settings['notification_sound_enabled'] ?? true),
             'notification_sound' => $settings['notification_sound'] ?? 'chime',
             'remote_api_base_url' => $settings['remote_api_base_url'] ?: null,
-            'screenshot_interval' => (int) ($settings['screenshot_interval'] ?? 120),
+            'screenshot_interval' => $effectiveInterval,
+            'preferred_input_device' => $overrides['preferred_input_device'],
+            'preferred_output_device' => $overrides['preferred_output_device'],
             'standby_poll_interval_sec' => (int) ($settings['standby_poll_interval_sec'] ?? 30),
             'idle_threshold_mins' => (int) ($settings['idle_threshold_mins'] ?? 5),
             'webp_quality' => (int) ($settings['webp_quality'] ?? 75),

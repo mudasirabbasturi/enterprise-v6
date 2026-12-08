@@ -301,7 +301,16 @@ const LastScreenshots = () => {
                       </div>
                     }
                   >
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                      <span style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {user.name}
+                      </span>
+                      {user.machineId && user.appVersion && (
+                        <Tag color="cyan" style={{ fontFamily: "monospace", fontSize: 10, margin: 0, fontWeight: 600, flexShrink: 0 }}>
+                          v{String(user.appVersion).replace(/^v/i, "")}
+                        </Tag>
+                      )}
+                    </div>
                     <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8 }}>
                       {user.department} · {user.machineId || "No PC paired"}
                     </div>

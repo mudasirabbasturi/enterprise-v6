@@ -130,6 +130,15 @@ const VoiceCallBar = () => {
     setMuted(next);
   };
 
+  const accentColor =
+    status === "error"
+      ? "#ef4444"
+      : isListenOnly
+      ? "#7c3aed"
+      : status === "live"
+      ? "#16a34a"
+      : "#2563eb";
+
   return (
     <div
       style={{
@@ -137,22 +146,61 @@ const VoiceCallBar = () => {
         bottom: 20,
         right: 24,
         zIndex: 1200,
-        background: "#0f172a",
-        color: "#f8fafc",
+        background: "#ffffff",
+        color: "#0f172a",
         padding: "12px 16px",
-        borderRadius: 12,
-        border: "1px solid #22c55e",
-        boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
+        borderRadius: 14,
+        border: `1px solid ${accentColor}`,
+        borderLeft: `4px solid ${accentColor}`,
+        boxShadow: "0 12px 32px rgba(15, 23, 42, 0.16)",
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
       }}
     >
-      <Space size={12}>
-        <Tag color={status === "live" ? (isListenOnly ? "purple" : "green") : status === "error" ? "red" : "processing"} style={{ margin: 0 }}>
-          {status === "live" ? (isListenOnly ? "● LISTENING" : "● LIVE TALK") : status.toUpperCase()}
-        </Tag>
-        <span style={{ fontWeight: 700 }}>{voiceCallUser.name}</span>
-        {errorMsg && <span style={{ fontSize: 11, color: "#fca5a5" }}>{errorMsg}</span>}
+      <div
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: "50%",
+          background: isListenOnly ? "#f5f3ff" : "#ecfdf5",
+          color: accentColor,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 16,
+          flexShrink: 0,
+        }}
+      >
+        {isListenOnly ? <AudioOutlined /> : <PhoneOutlined />}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
+        <Space size={6} align="center">
+          <span style={{ fontWeight: 700, fontSize: 14, color: "#0f172a" }}>{voiceCallUser.name}</span>
+          <Tag
+            color={status === "live" ? (isListenOnly ? "purple" : "green") : status === "error" ? "red" : "processing"}
+            style={{ margin: 0, fontSize: 10, fontWeight: 600 }}
+          >
+            {status === "live" ? (isListenOnly ? "● LISTENING" : "● LIVE TALK") : status.toUpperCase()}
+          </Tag>
+        </Space>
+        {errorMsg ? (
+          <span style={{ fontSize: 11, color: "#dc2626" }}>{errorMsg}</span>
+        ) : (
+          <span style={{ fontSize: 11, color: "#64748b" }}>
+            {isListenOnly ? "1-way remote audio monitor" : muted ? "Your mic is muted" : "2-way WebRTC voice active"}
+          </span>
+        )}
+      </div>
+      <Space size={8}>
         {!isListenOnly && (
-          <Button size="small" icon={muted ? <AudioMutedOutlined /> : <AudioOutlined />} onClick={toggleMute}>
+          <Button
+            size="small"
+            type={muted ? "primary" : "default"}
+            ghost={muted}
+            icon={muted ? <AudioMutedOutlined /> : <AudioOutlined />}
+            onClick={toggleMute}
+          >
             {muted ? "Unmute" : "Mute"}
           </Button>
         )}

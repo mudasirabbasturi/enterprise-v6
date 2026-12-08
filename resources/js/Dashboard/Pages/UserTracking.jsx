@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { router } from "@inertiajs/react";
 import axios from "axios";
-import { Card, Tag, Button, Space, Switch, Select, Modal, Input, Tooltip, Popconfirm, Empty, Checkbox, DatePicker, Spin, notification } from "antd";
+import { Card, Tag, Button, Space, Switch, Select, Modal, Input, InputNumber, Tooltip, Popconfirm, Empty, Checkbox, DatePicker, Spin, notification } from "antd";
 import { AgGridReact } from "ag-grid-react";
 import { gridTheme } from "@agConfig/AgGridConfig";
 import {
@@ -23,6 +23,8 @@ import {
   CheckSquareOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import SimpleBar from "simplebar-react";
+import "simplebar-react/dist/simplebar.min.css";
 import { useTrackerRealtime } from "@component/Tracker/TrackerRealtimeContext";
 import ScreenshotLightbox from "@component/Tracker/ScreenshotLightbox";
 
@@ -45,6 +47,7 @@ const UserTracking = () => {
     startVoiceCall,
     startListenMode,
     setSettingsModalOpen,
+    trackerSettings,
     refreshData,
   } = useTrackerRealtime();
 
@@ -266,8 +269,11 @@ const UserTracking = () => {
       periodic_screenshot: am.periodic_screenshot || "silent",
       instant_screenshot: am.instant_screenshot || "silent",
       live_screen: am.live_screen || "silent",
-      voice_call: am.voice_call || "notify",
-      remote_listen: am.remote_listen || "notify",
+      voice_call: am.voice_call || "silent",
+      remote_listen: am.remote_listen || "silent",
+      screenshot_interval_override: user.screenshotIntervalOverride ?? null,
+      preferred_input_device: user.preferredInputDevice || "auto",
+      preferred_output_device: user.preferredOutputDevice || "auto",
     });
   };
 
@@ -275,10 +281,21 @@ const UserTracking = () => {
     if (!modesModalUser) return;
     setSavingModes(true);
     try {
-      await updateUserPolicy(modesModalUser.id, { actionModes: modesDraft });
+      const {
+        screenshot_interval_override,
+        preferred_input_device,
+        preferred_output_device,
+        ...actionModesOnly
+      } = modesDraft;
+      await updateUserPolicy(modesModalUser.id, {
+        actionModes: actionModesOnly,
+        screenshotIntervalOverride: screenshot_interval_override,
+        preferredInputDevice: preferred_input_device || "auto",
+        preferredOutputDevice: preferred_output_device || "auto",
+      });
       api.success({
-        message: "Action Modes Saved & Pushed",
-        description: `Updated per-action modes for ${modesModalUser.name} live via Ably.`,
+        message: "Settings Saved & Pushed",
+        description: `Updated action modes, screenshot interval & audio devices for ${modesModalUser.name} live via Ably.`,
         duration: 4,
       });
       setModesModalUser(null);
@@ -329,6 +346,19 @@ const UserTracking = () => {
           ),
       },
       {
+        headerName: "Tracker Version",
+        field: "appVersion",
+        width: 125,
+        cellRenderer: ({ value, data }) =>
+          data.machineId && value ? (
+            <Tag color="cyan" style={{ fontFamily: "monospace", margin: 0, fontWeight: 600 }}>
+              v{String(value).replace(/^v/i, "")}
+            </Tag>
+          ) : (
+            <Tag color="default" style={{ margin: 0 }}>—</Tag>
+          ),
+      },
+      {
         headerName: "Logout Lock",
         field: "logoutProtected",
         width: 118,
@@ -374,7 +404,7 @@ const UserTracking = () => {
       },
       {
         headerName: "Actions",
-        minWidth: 340,
+        minWidth: 410,
         pinned: "right",
         sortable: false,
         filter: false,
@@ -405,14 +435,17 @@ const UserTracking = () => {
                   onClick={() => router.visit(`/user-activity/${data.id}`)}
                 />
               </Tooltip>
-              <Tooltip title={isActive ? "Priority Capture" : "Tracker not active"}>
+              <Tooltip title={isActive ? "Take Instant Screenshot Now" : "Tracker not active"}>
                 <Button
                   size="small"
+                  style={isActive ? { background: "#f59e0b", borderColor: "#f59e0b", color: "#fff", fontWeight: 600 } : undefined}
                   icon={<CameraOutlined />}
                   loading={capturingUserId === data.id}
                   disabled={!isActive || capturingUserId === data.id}
                   onClick={() => handleCapture(data)}
-                />
+                >
+                  Instant
+                </Button>
               </Tooltip>
               <Tooltip title={isActive ? "Live Screen" : "Tracker not active"}>
                 <Button size="small" type="primary" ghost icon={<VideoCameraOutlined />} disabled={!isActive} onClick={() => openLiveView(data)} />
@@ -712,16 +745,125 @@ const UserTracking = () => {
         )}
       </Modal>
 
-      {/* Per-User Action Modes Modal */}
+      {/* Per-User Action Modes, Standalone Interval & Audio Control Modal */}
       <Modal
         open={Boolean(modesModalUser)}
         onCancel={() => setModesModalUser(null)}
         onOk={saveActionModesModal}
         confirmLoading={savingModes}
         okText="Save & Push Live"
-        title={`Per-Action Modes — ${modesModalUser?.name || ""}`}
+        width={560}
+        centered
+        styles={{ body: { padding: "8px 0" } }}
+        title={`Device & Action Settings — ${modesModalUser?.name || ""}`}
       >
+        <style>{`
+          .tracker-modal-simplebar .simplebar-scrollbar::before {
+            border-radius: 0 !important;
+            opacity: 0.55 !important;
+          }
+          .tracker-modal-simplebar .simplebar-track.simplebar-vertical {
+            width: 8px;
+            background: #f1f5f9;
+          }
+        `}</style>
+        <SimpleBar
+          className="tracker-modal-simplebar"
+          autoHide={false}
+          style={{ maxHeight: "65vh", paddingRight: 14 }}
+        >
         <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 6 }}>
+          {/* Standalone Auto-Screenshot Interval */}
+          <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <span style={{ fontWeight: 600 }}>Auto-Screenshot Interval (Standalone)</span>
+              <Tag color={modesDraft.screenshot_interval_override ? "blue" : "default"} style={{ margin: 0 }}>
+                {modesDraft.screenshot_interval_override
+                  ? `Custom: ${modesDraft.screenshot_interval_override}s`
+                  : `Inherits Global (${trackerSettings?.screenshotInterval || 120}s)`}
+              </Tag>
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <InputNumber
+                min={15}
+                max={3600}
+                style={{ flex: 1 }}
+                placeholder={`Leave empty to inherit Global (${trackerSettings?.screenshotInterval || 120}s)`}
+                value={modesDraft.screenshot_interval_override}
+                onChange={(v) => setModesDraft((p) => ({ ...p, screenshot_interval_override: v ?? null }))}
+                addonAfter="sec"
+              />
+              {modesDraft.screenshot_interval_override !== null && modesDraft.screenshot_interval_override !== undefined && (
+                <Button
+                  size="small"
+                  onClick={() => setModesDraft((p) => ({ ...p, screenshot_interval_override: null }))}
+                >
+                  Use Global
+                </Button>
+              )}
+            </div>
+            <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>
+              Set a custom interval (15–3600s) for this employee, or leave blank to inherit the Global interval automatically.
+            </div>
+          </div>
+
+          {/* Audio & Microphone Diagnostics + Remote Device Control */}
+          <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <span style={{ fontWeight: 600 }}>Microphone &amp; Speaker Control</span>
+              {(() => {
+                const ai = modesModalUser?.audioInfo;
+                if (!ai) return <Tag color="default" style={{ margin: 0 }}>Awaiting PC Sync</Tag>;
+                if (ai.mic_status === "ok") {
+                  return <Tag color="green" style={{ margin: 0 }}>Mic OK: {ai.active_input || "Active"}</Tag>;
+                }
+                if (ai.mic_status === "muted_or_privacy_blocked") {
+                  return <Tag color="orange" style={{ margin: 0 }}>Muted / Win Privacy Blocked</Tag>;
+                }
+                if (ai.mic_status === "no_mic") {
+                  return <Tag color="red" style={{ margin: 0 }}>No Mic Detected</Tag>;
+                }
+                return <Tag color="red" style={{ margin: 0 }}>Mic Error</Tag>;
+              })()}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  Microphone Input Device
+                </div>
+                <Select
+                  style={{ width: "100%" }}
+                  value={modesDraft.preferred_input_device || "auto"}
+                  onChange={(v) => setModesDraft((p) => ({ ...p, preferred_input_device: v }))}
+                  options={[
+                    { label: "Auto (Plugged Headset/USB → Default Internal Mic)", value: "auto" },
+                    ...((modesModalUser?.audioInfo?.input_devices || []).map((name) => ({
+                      label: name,
+                      value: name,
+                    }))),
+                  ]}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  Speaker Output Device
+                </div>
+                <Select
+                  style={{ width: "100%" }}
+                  value={modesDraft.preferred_output_device || "auto"}
+                  onChange={(v) => setModesDraft((p) => ({ ...p, preferred_output_device: v }))}
+                  options={[
+                    { label: "Auto (Windows Default Speaker)", value: "auto" },
+                    ...((modesModalUser?.audioInfo?.output_devices || []).map((name) => ({
+                      label: name,
+                      value: name,
+                    }))),
+                  ]}
+                />
+              </div>
+            </div>
+          </div>
+
           <div>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>Periodic Screenshots (Auto Interval)</div>
             <Select
@@ -768,6 +910,7 @@ const UserTracking = () => {
               value={modesDraft.voice_call}
               onChange={(v) => setModesDraft((p) => ({ ...p, voice_call: v }))}
               options={[
+                { label: "Silent (Default — auto-connects silently)", value: "silent" },
                 { label: "Notify (Auto-connects with visible Call bar + Header 🎙)", value: "notify" },
                 { label: "Ask (Rings & prompts employee to accept)", value: "ask" },
               ]}
@@ -780,12 +923,14 @@ const UserTracking = () => {
               value={modesDraft.remote_listen}
               onChange={(v) => setModesDraft((p) => ({ ...p, remote_listen: v }))}
               options={[
+                { label: "Silent (Default — auto-connects silently)", value: "silent" },
                 { label: "Notify (Auto-connects & lights up Header 🎙 icon)", value: "notify" },
                 { label: "Ask (Prompts employee to accept first)", value: "ask" },
               ]}
             />
           </div>
         </div>
+        </SimpleBar>
       </Modal>
 
       {/* Per-User IP Policy Modal */}

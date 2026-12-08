@@ -40,7 +40,7 @@ function mapUser(u) {
     device: primary?.hostname || "Unassigned PC",
     macAddress: primary?.mac_address || "Not Paired",
     ip: primary?.ip_address || "—",
-    appVersion: primary?.app_version || "3.2.1",
+    appVersion: primary?.app_version || null,
     runnerStatus: primary?.runner_status || "unassigned",
     uiMode: "with_ui",
     captureMode: u.capture_mode || "combined",
@@ -50,9 +50,16 @@ function mapUser(u) {
       periodic_screenshot: u.action_modes?.periodic_screenshot || u.screenshot_consent || "silent",
       instant_screenshot: u.action_modes?.instant_screenshot || u.screenshot_consent || "silent",
       live_screen: u.action_modes?.live_screen || "silent",
-      voice_call: u.action_modes?.voice_call || "notify",
-      remote_listen: u.action_modes?.remote_listen || "notify",
+      voice_call: u.action_modes?.voice_call || "silent",
+      remote_listen: u.action_modes?.remote_listen || "silent",
     },
+    screenshotIntervalOverride:
+      u.screenshot_interval_override !== undefined && u.screenshot_interval_override !== null
+        ? Number(u.screenshot_interval_override)
+        : null,
+    preferredInputDevice: u.preferred_input_device || "auto",
+    preferredOutputDevice: u.preferred_output_device || "auto",
+    audioInfo: u.audio_info || null,
     privacyBlur: Boolean(u.privacy_blur),
     ipPolicy: {
       mode: ipPol.mode || "office_only",
@@ -258,6 +265,15 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
       if (patch.logoutProtected !== undefined) payload.logout_protected = patch.logoutProtected;
       if (patch.screenshotConsent !== undefined) payload.screenshot_consent = patch.screenshotConsent;
       if (patch.actionModes !== undefined) payload.action_modes = patch.actionModes;
+      if (patch.screenshotIntervalOverride !== undefined) {
+        payload.screenshot_interval_override = patch.screenshotIntervalOverride;
+      }
+      if (patch.preferredInputDevice !== undefined) {
+        payload.preferred_input_device = patch.preferredInputDevice;
+      }
+      if (patch.preferredOutputDevice !== undefined) {
+        payload.preferred_output_device = patch.preferredOutputDevice;
+      }
       if (patch.privacyBlur !== undefined) payload.privacy_blur = patch.privacyBlur;
       if (patch.ipPolicy !== undefined) {
         payload.ip_policy = {
