@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Space, Tag } from "antd";
-import { PhoneOutlined, AudioOutlined, AudioMutedOutlined } from "@ant-design/icons";
+import { PhoneOutlined, AudioOutlined, AudioMutedOutlined, SoundOutlined } from "@ant-design/icons";
 import { useTrackerRealtime } from "./TrackerRealtimeContext";
 
 const ICE_SERVERS = [
@@ -23,9 +23,69 @@ const VoiceCallBar = () => {
   const isListenOnly = voiceCallMode === "listen_only";
   const audioRef = useRef(null);
   const localStreamRef = useRef(null);
+  const remoteStreamRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const rafRef = useRef(null);
+
   const [status, setStatus] = useState("connecting");
   const [errorMsg, setErrorMsg] = useState("");
   const [muted, setMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [remoteMicName, setRemoteMicName] = useState("");
+  const [remoteMicError, setRemoteMicError] = useState("");
+  const [audioLevel, setAudioLevel] = useState(0);
+
+  const startPlayback = async (stream) => {
+    const el = audioRef.current;
+    if (!el || !stream) return;
+    try {
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      el.muted = false;
+      el.volume = 1.0;
+      await el.play();
+      setAutoplayBlocked(false);
+    } catch (err) {
+      if (err?.name === "NotAllowedError" || String(err?.message || "").toLowerCase().includes("interact")) {
+        setAutoplayBlocked(true);
+      }
+    }
+
+    // Visual incoming audio level meter (Web Audio AnalyserNode) so admin can see live sound waves
+    try {
+      if (!audioCtxRef.current) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioCtxRef.current = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const dataArr = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (!audioCtxRef.current) return;
+            analyser.getByteTimeDomainData(dataArr);
+            let sum = 0;
+            for (let i = 0; i < dataArr.length; i++) {
+              const v = (dataArr[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / dataArr.length);
+            setAudioLevel(Math.min(100, Math.round(rms * 350)));
+            rafRef.current = requestAnimationFrame(tick);
+          };
+          rafRef.current = requestAnimationFrame(tick);
+        }
+      }
+      if (audioCtxRef.current?.state === "suspended") {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+    } catch {
+      /* ignore meter errors */
+    }
+  };
 
   useEffect(() => {
     if (!voiceCallUser || !voiceCallUser.machineId) return;
@@ -40,17 +100,44 @@ const VoiceCallBar = () => {
     setStatus("connecting");
     setErrorMsg("");
     setMuted(false);
+    setAutoplayBlocked(false);
+    setRemoteMicName("");
+    setRemoteMicError("");
+    setAudioLevel(0);
 
     pc.createDataChannel("control");
 
     pc.ontrack = (ev) => {
       if (cancelled) return;
-      if (ev.track.kind === "audio" && audioRef.current) {
-        audioRef.current.srcObject = ev.streams[0] || new MediaStream([ev.track]);
-        audioRef.current.play().catch(() => {});
-        setStatus("live");
+      if (ev.track.kind === "audio") {
+        const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+        remoteStreamRef.current = stream;
+        startPlayback(stream);
+        ev.track.onunmute = () => {
+          if (!cancelled) startPlayback(stream);
+        };
       }
     };
+
+    const syncConnectionState = () => {
+      if (cancelled) return;
+      const ice = pc.iceConnectionState;
+      const conn = pc.connectionState;
+      if (conn === "connected" || ice === "connected" || ice === "completed") {
+        setStatus("live");
+        if (remoteStreamRef.current) {
+          startPlayback(remoteStreamRef.current);
+        }
+      } else if (conn === "failed" || ice === "failed") {
+        setStatus("error");
+        setErrorMsg("P2P audio blocked by firewall/NAT.");
+      } else if (conn === "disconnected" || ice === "disconnected") {
+        setStatus("connecting");
+      }
+    };
+
+    pc.oniceconnectionstatechange = syncConnectionState;
+    pc.onconnectionstatechange = syncConnectionState;
 
     const onAnswer = async (msg) => {
       if (cancelled) return;
@@ -61,8 +148,16 @@ const VoiceCallBar = () => {
         setStatus("error");
         return;
       }
-      await pc.setRemoteDescription(new RTCSessionDescription({ type: payload.type || "answer", sdp: payload.sdp }));
-      setStatus("live");
+      if (payload.mic_device) setRemoteMicName(String(payload.mic_device));
+      if (payload.mic_error) setRemoteMicError(String(payload.mic_error));
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: payload.type || "answer", sdp: payload.sdp }));
+      } catch (e) {
+        if (!cancelled) {
+          setErrorMsg(e?.message || "Failed to apply WebRTC answer");
+          setStatus("error");
+        }
+      }
     };
 
     (async () => {
@@ -71,7 +166,14 @@ const VoiceCallBar = () => {
           // One-way audio: Admin listens only (no admin mic requested)
           pc.addTransceiver("audio", { direction: "recvonly" });
         } else {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+            video: false,
+          });
           if (cancelled) {
             stream.getTracks().forEach((t) => t.stop());
             return;
@@ -114,6 +216,15 @@ const VoiceCallBar = () => {
 
     return () => {
       cancelled = true;
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+      remoteStreamRef.current = null;
       channel.publish("rtc-stop", { session_id: sessionId }).catch(() => {});
       channel.unsubscribe("rtc-answer", onAnswer);
       localStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -128,6 +239,16 @@ const VoiceCallBar = () => {
     const next = !muted;
     localStreamRef.current?.getAudioTracks().forEach((t) => (t.enabled = !next));
     setMuted(next);
+  };
+
+  const handleManualUnlockAudio = () => {
+    if (remoteStreamRef.current) {
+      startPlayback(remoteStreamRef.current);
+    } else if (audioRef.current) {
+      audioRef.current.muted = false;
+      audioRef.current.volume = 1.0;
+      audioRef.current.play().then(() => setAutoplayBlocked(false)).catch(() => {});
+    }
   };
 
   const accentColor =
@@ -174,7 +295,7 @@ const VoiceCallBar = () => {
       >
         {isListenOnly ? <AudioOutlined /> : <PhoneOutlined />}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 145 }}>
         <Space size={6} align="center">
           <span style={{ fontWeight: 700, fontSize: 14, color: "#0f172a" }}>{voiceCallUser.name}</span>
           <Tag
@@ -186,13 +307,47 @@ const VoiceCallBar = () => {
         </Space>
         {errorMsg ? (
           <span style={{ fontSize: 11, color: "#dc2626" }}>{errorMsg}</span>
+        ) : remoteMicError ? (
+          <span style={{ fontSize: 11, color: "#d97706" }}>Employee mic: {remoteMicError}</span>
         ) : (
           <span style={{ fontSize: 11, color: "#64748b" }}>
-            {isListenOnly ? "1-way remote audio monitor" : muted ? "Your mic is muted" : "2-way WebRTC voice active"}
+            {remoteMicName
+              ? `Mic: ${remoteMicName}`
+              : isListenOnly
+              ? "1-way remote audio monitor"
+              : muted
+              ? "Your mic is muted"
+              : "2-way WebRTC voice active"}
           </span>
+        )}
+        {status === "live" && (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+            <span style={{ fontSize: 10, color: "#94a3b8" }}>Audio</span>
+            <div style={{ flex: 1, height: 5, background: "#e2e8f0", borderRadius: 4, overflow: "hidden", minWidth: 70 }}>
+              <div
+                style={{
+                  width: `${audioLevel}%`,
+                  height: "100%",
+                  background: audioLevel > 5 ? "#16a34a" : "#94a3b8",
+                  transition: "width 80ms linear",
+                }}
+              />
+            </div>
+          </div>
         )}
       </div>
       <Space size={8}>
+        {autoplayBlocked && (
+          <Button
+            size="small"
+            type="primary"
+            style={{ background: "#f59e0b", borderColor: "#f59e0b" }}
+            icon={<SoundOutlined />}
+            onClick={handleManualUnlockAudio}
+          >
+            Enable Sound
+          </Button>
+        )}
         {!isListenOnly && (
           <Button
             size="small"
@@ -208,7 +363,7 @@ const VoiceCallBar = () => {
           End
         </Button>
       </Space>
-      <audio ref={audioRef} autoPlay />
+      <audio ref={audioRef} autoPlay playsInline />
     </div>
   );
 };

@@ -84,6 +84,28 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkStatus, setBulkStatus] = useState("Completed");
   const [bulkUpdating, setBulkUpdating] = useState(false);
+  const activeRowIdRef = useRef(null);
+
+  const handleRowClicked = useCallback((event) => {
+    const id = event?.data?.id;
+    if (id === undefined || id === null) return;
+    const nextId = String(id);
+    if (activeRowIdRef.current === nextId) return;
+    activeRowIdRef.current = nextId;
+    document.querySelectorAll(".ag-row.project-row-active").forEach((el) => {
+      el.classList.remove("project-row-active");
+    });
+    const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(nextId) : nextId;
+    document.querySelectorAll(`.ag-row[row-id="${escaped}"]`).forEach((el) => {
+      el.classList.add("project-row-active");
+    });
+  }, []);
+
+  const getRowClass = useCallback((params) => {
+    const id = params?.data?.id;
+    if (id === undefined || id === null) return "";
+    return String(id) === activeRowIdRef.current ? "project-row-active" : "";
+  }, []);
 
   const PROJECT_STATUS_OPTIONS = useMemo(
     () => [
@@ -2014,6 +2036,21 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
           word-break: break-word;
           overflow-wrap: anywhere;
         }
+        .ag-row.ag-row-hover:not(.project-row-active),
+        .ag-row.ag-row-hover:not(.project-row-active) .ag-cell {
+          background-color: #f1f5f9 !important;
+        }
+        .ag-row.project-row-active,
+        .ag-row.project-row-active .ag-cell {
+          background-color: #dbeafe !important;
+        }
+        .ag-row.project-row-active {
+          box-shadow: inset 0 1px 0 #93c5fd, inset 0 -1px 0 #93c5fd;
+        }
+        .ag-row.project-row-active.ag-row-hover,
+        .ag-row.project-row-active.ag-row-hover .ag-cell {
+          background-color: #bfdbfe !important;
+        }
       `}</style>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 mt-1">
         <div className="d-flex flex-wrap align-items-center gap-2">
@@ -2105,6 +2142,8 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
         cacheBlockSize={20}
         sideBar={sideBarConfig}
         onGridReady={onGridReady}
+        onRowClicked={handleRowClicked}
+        getRowClass={getRowClass}
         onSelectionChanged={handleSelectionChanged}
         onColumnMoved={gridOptionsConfig.onColumnMoved}
         onColumnPinned={gridOptionsConfig.onColumnPinned}

@@ -58,8 +58,16 @@ const LiveScreenModal = () => {
         setStatus("connected");
       }
       if (ev.track.kind === "audio" && audioRef.current) {
-        audioRef.current.srcObject = ev.streams[0] || new MediaStream([ev.track]);
+        const audioStream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+        audioRef.current.srcObject = audioStream;
+        audioRef.current.muted = false;
+        audioRef.current.volume = 1.0;
         audioRef.current.play().catch(() => {});
+        ev.track.onunmute = () => {
+          if (!cancelled && audioRef.current) {
+            audioRef.current.play().catch(() => {});
+          }
+        };
       }
     };
 
