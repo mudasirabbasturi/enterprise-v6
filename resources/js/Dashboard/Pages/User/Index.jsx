@@ -7,7 +7,11 @@ import {
   Breadcrumb,
   notification,
   Drawer,
+  Modal,
+  Button,
 } from "@shared/ui";
+import SimpleBar from "simplebar-react";
+import "simplebar-react/dist/simplebar.min.css";
 
 // Lazy-load components
 const UsersTable = lazy(() => import("@component/User/UsersTable"));
@@ -103,59 +107,33 @@ const Index = ({ users, roles, branches, departments, designations }) => {
           </Suspense>
         </div>
       </div>
-      {/* Drawer */}
-      <Drawer
+      {/* Centered Animated Modal for Add User, Edit User & Inline Column Edit */}
+      <Modal
         title={
           drawerMode === "add"
             ? "Add User"
             : drawerMode === "edit"
-            ? "Edi User"
-            : drawerMode === "view"
-            ? "View User"
-            : drawerMode === "EditUserColumn"
-            ? "Edit Inline Column Value"
-            : "Add | Edit Media"
+            ? "Edit User"
+            : "Edit Inline Column Value"
         }
-        closable={false}
-        placement="left"
-        width={"90%"}
-        onClose={onClose}
-        open={open}
+        open={open && ["add", "edit", "EditUserColumn"].includes(drawerMode)}
+        onCancel={onClose}
         maskClosable={false}
-        extra={
-          ["view", "media"].includes(drawerMode) ? (
-            <button className="btn btn-primary btn-sm" onClick={onClose}>
-              Close
-            </button>
-          ) : (
-            <>
-              <button
-                className="btn btn-primary btn-sm me-2"
-                disabled={loading}
-                onClick={onClose}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={handleParentSubmit}
-                disabled={loading}
-              >
-                {drawerMode === "add"
-                  ? "Add User"
-                  : ["edit", "EditUserColumn"].includes(drawerMode)
-                  ? "Save Changes"
-                  : "Close"}
-              </button>
-            </>
-          )
-        }
-        motion={false}
-        maskMotion={false}
+        centered
+        destroyOnClose
+        width={drawerMode === "EditUserColumn" ? 560 : 960}
+        footer={[
+          <Button key="cancel" disabled={loading} onClick={onClose}>
+            Cancel
+          </Button>,
+          <Button key="submit" type="primary" loading={loading} onClick={handleParentSubmit}>
+            {drawerMode === "add" ? "Add User" : "Save Changes"}
+          </Button>,
+        ]}
       >
-        <Suspense fallback={<div>Loading form...</div>}>
-          {open &&
-            (drawerMode === "add" ? (
+        <Suspense fallback={<div style={{ padding: 24, textAlign: "center" }}>Loading form...</div>}>
+          {open && drawerMode === "add" && (
+            <SimpleBar autoHide={false} style={{ maxHeight: "72vh", paddingRight: 12 }}>
               <AddUser
                 setParentLoading={setLoading}
                 ref={childRef}
@@ -165,7 +143,10 @@ const Index = ({ users, roles, branches, departments, designations }) => {
                 departments={departments}
                 designations={designations}
               />
-            ) : drawerMode === "edit" ? (
+            </SimpleBar>
+          )}
+          {open && drawerMode === "edit" && (
+            <SimpleBar autoHide={false} style={{ maxHeight: "72vh", paddingRight: 12 }}>
               <EditUser
                 onClose={onClose}
                 data={selectedUser}
@@ -176,7 +157,43 @@ const Index = ({ users, roles, branches, departments, designations }) => {
                 departments={departments}
                 designations={designations}
               />
-            ) : drawerMode === "view" ? (
+            </SimpleBar>
+          )}
+          {open && drawerMode === "EditUserColumn" && (
+            <EditUserColumn
+              setParentLoading={setLoading}
+              ref={childRef}
+              field={selectedUser?.field}
+              value={selectedUser?.value}
+              id={selectedUser?.id}
+              roles={roles}
+              branches={branches}
+              departments={departments}
+              designations={designations}
+              onClose={onClose}
+            />
+          )}
+        </Suspense>
+      </Modal>
+
+      {/* Animated Drawer for View User & Media */}
+      <Drawer
+        title={drawerMode === "view" ? "View User" : "Add | Edit Media"}
+        closable={false}
+        placement="left"
+        width={"85%"}
+        onClose={onClose}
+        open={open && ["view", "media"].includes(drawerMode)}
+        maskClosable={false}
+        extra={
+          <Button type="primary" size="small" onClick={onClose}>
+            Close
+          </Button>
+        }
+      >
+        <Suspense fallback={<div>Loading...</div>}>
+          {open &&
+            (drawerMode === "view" ? (
               <ViewUser
                 onClose={onClose}
                 data={selectedUser}
@@ -186,29 +203,16 @@ const Index = ({ users, roles, branches, departments, designations }) => {
                 departments={departments}
                 designations={designations}
               />
-            ) : drawerMode === "EditUserColumn" ? (
-              <EditUserColumn
-                setParentLoading={setLoading}
-                ref={childRef}
-                field={selectedUser?.field}
-                value={selectedUser?.value}
-                id={selectedUser?.id}
-                roles={roles}
-                branches={branches}
-                departments={departments}
-                designations={designations}
-                onClose={onClose}
-              />
-            ) : (
+            ) : drawerMode === "media" ? (
               <Media
                 onClose={onClose}
                 data={selectedUser}
                 ownerType="user"
-                ownerId={selectedUser.id}
+                ownerId={selectedUser?.id}
                 setParentLoading={setLoading}
                 ref={childRef}
               />
-            ))}
+            ) : null)}
         </Suspense>
       </Drawer>
     </>

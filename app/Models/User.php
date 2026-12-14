@@ -47,7 +47,6 @@ class User extends Authenticatable
         'is_permission_granted',
         'ip_restriction',
         'logout_restriction',
-        'allow_direct_chat',
         'ui_mode',
         'capture_mode',
         'screenshot_consent',

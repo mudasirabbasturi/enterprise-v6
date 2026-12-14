@@ -200,6 +200,67 @@ class EnterpriseTrackerAdminController extends Controller
         return response()->json(['ok' => true, 'user' => $fresh]);
     }
 
+    public function forceUpdateUser(Request $request, User $user, AblyService $ably)
+    {
+        $release = TrackerRelease::where('is_active', true)->latest('id')->first();
+        if (!$release) {
+            return response()->json(['ok' => false, 'message' => 'No active tracker release found.'], 404);
+        }
+
+        $machines = $user->trackerMachines()->get();
+        if ($machines->isEmpty()) {
+            return response()->json(['ok' => false, 'message' => "{$user->name} has no paired tracker PC."], 422);
+        }
+
+        $cmdPayload = [
+            'action' => 'update_tracker',
+            'mode' => 'force',
+            'release_id' => $release->id,
+            'version' => $release->version,
+            'package_type' => $release->package_type,
+            'download_url' => $release->download_url,
+            'sha256' => $release->sha256,
+            'release_notes' => $release->release_notes,
+            'is_mandatory' => true,
+        ];
+
+        $delivered = 0;
+        $queued = 0;
+        foreach ($machines as $m) {
+            $qRow = DeviceCommandQueue::create([
+                'machine_id' => $m->machine_id,
+                'user_id' => $m->user_id,
+                'action' => 'update_tracker',
+                'channel' => 'poll',
+                'status' => 'pending',
+                'triggered_by' => $request->user()?->name ?? 'Admin',
+                'payload' => ['version' => $release->version, 'package_type' => $release->package_type, 'mode' => 'force'],
+            ]);
+
+            $sent = false;
+            if ($m->runner_status === 'active_socket') {
+                $res = $ably->publishWithRetry(self::CHANNEL_PREFIX . ":device:{$m->machine_id}", 'update-tracker', $cmdPayload, 2);
+                $sent = (bool) ($res['ok'] ?? false);
+            }
+
+            if ($sent) {
+                $qRow->update(['channel' => 'ably', 'status' => 'delivered', 'delivered_at' => now()]);
+                $delivered++;
+            } else {
+                $m->update(['pending_command' => $cmdPayload]);
+                $queued++;
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'version' => $release->version,
+            'delivered' => $delivered,
+            'queued' => $queued,
+            'message' => "Force install v{$release->version} sent to {$user->name} ({$delivered} live, {$queued} queued).",
+        ]);
+    }
+
     public function assignMachine(Request $request)
     {
         $data = $request->validate([

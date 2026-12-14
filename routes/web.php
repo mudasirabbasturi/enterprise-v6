@@ -163,6 +163,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/bootstrap', [EnterpriseTrackerAdminController::class, 'bootstrap']);
         Route::get('/ably-token', [EnterpriseTrackerAdminController::class, 'ablyToken']);
         Route::patch('/users/{user}', [EnterpriseTrackerAdminController::class, 'updateUserPolicy']);
+        Route::post('/users/{user}/force-update', [EnterpriseTrackerAdminController::class, 'forceUpdateUser']);
         Route::post('/machines/assign', [EnterpriseTrackerAdminController::class, 'assignMachine']);
         Route::post('/machines/{machineId}/unassign', [EnterpriseTrackerAdminController::class, 'unassignMachine']);
         Route::post('/remote-command', [EnterpriseTrackerAdminController::class, 'remoteCommand']);

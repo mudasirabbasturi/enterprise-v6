@@ -22,15 +22,15 @@ class UserController extends Controller
     public function Index()
     {
         $users = User::with([
-            'branch',
-            'department',
-            'designation',
-            'role.permissions'
+            'branch:id,name',
+            'department:id,name',
+            'designation:id,name',
+            'role:id,name',
         ])->orderBy('created_at', 'desc')->get();
-        $roles = Role::select('id','name')->get();
+        $roles = Role::select('id', 'name')->get();
         $branches = Branch::select('id', 'name')->get();
-        $departments = Department::select('id', 'name', 'branch_id')->cursor();
-        $designations = Designation::select('id', 'name', 'department_id')->cursor();
+        $departments = Department::select('id', 'name', 'branch_id')->get();
+        $designations = Designation::select('id', 'name', 'department_id')->get();
         
         return Inertia('Pages/User/Index',[
             'users' => $users,
@@ -38,7 +38,6 @@ class UserController extends Controller
             'branches' => $branches,
             'departments' => $departments,
             'designations' => $designations,
-            // 'userPermissions' => Auth::user()->getPermissionsFor('User'),
         ]);
     }
 
@@ -58,6 +57,9 @@ class UserController extends Controller
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
+        }
+        if (!$request->hasFile('picture_path')) {
+            unset($validated['picture_path']);
         }
         $user->update($validated);
         return redirect()->back()->with('message', 'User updated successfully.');
@@ -100,7 +102,6 @@ class UserController extends Controller
         'ip_restriction',
         'is_permission_granted',
         'logout_restriction',
-        'allow_direct_chat',
     ];
 
     protected $validationRules = [
@@ -131,7 +132,6 @@ class UserController extends Controller
         'ip_restriction' => 'required|boolean',
         'is_permission_granted' => 'required|boolean',
         'logout_restriction' => 'required|boolean',
-        'allow_direct_chat' => 'required|boolean',
     ];
 
     public function UserColumnUpdate(Request $request, $id) 

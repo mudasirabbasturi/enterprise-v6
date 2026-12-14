@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Card, Row, Col, Badge, Tag, Input, Select, Button, Space, Empty, Tooltip, Spin, notification } from "antd";
+import axios from "axios";
+import { Card, Row, Col, Badge, Tag, Input, Select, Button, Space, Empty, Tooltip, Spin, Popconfirm, notification } from "antd";
 import {
   SearchOutlined,
   CameraOutlined,
@@ -10,6 +11,8 @@ import {
   DesktopOutlined,
   EyeInvisibleOutlined,
   SettingOutlined,
+  CheckCircleFilled,
+  CloudDownloadOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -37,10 +40,50 @@ const LastScreenshots = () => {
     startVoiceCall,
     startListenMode,
     trackerSettings,
+    releases,
     setSettingsModalOpen,
   } = useTrackerRealtime();
 
+  const latestReleaseVersion = useMemo(() => {
+    const active = (releases || []).find((r) => r.is_active !== false) || (releases || [])[0];
+    return active?.version ? String(active.version).replace(/^v/i, "").trim() : null;
+  }, [releases]);
+
+  const isVersionUpToDate = (installed, latest) => {
+    if (!installed || !latest) return false;
+    const parse = (v) => String(v).replace(/^v/i, "").trim().split(".").map((n) => parseInt(n, 10) || 0);
+    const a = parse(installed);
+    const b = parse(latest);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const av = a[i] || 0;
+      const bv = b[i] || 0;
+      if (av > bv) return true;
+      if (av < bv) return false;
+    }
+    return true;
+  };
+
   const [api, contextHolder] = notification.useNotification();
+  const [updatingUserId, setUpdatingUserId] = useState(null);
+
+  const handleForceUpdateUser = async (user) => {
+    setUpdatingUserId(user.id);
+    try {
+      const { data } = await axios.post(`/tracker-api/users/${user.id}/force-update`);
+      api.success({
+        message: "Force Update Triggered",
+        description: data?.message || `Force install pushed to ${user.name}.`,
+        duration: 4,
+      });
+    } catch (err) {
+      api.error({
+        message: "Force Update Failed",
+        description: err.response?.data?.message || err.message || "Could not push update.",
+      });
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -305,10 +348,37 @@ const LastScreenshots = () => {
                       <span style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {user.name}
                       </span>
-                      {user.machineId && user.appVersion && (
-                        <Tag color="cyan" style={{ fontFamily: "monospace", fontSize: 10, margin: 0, fontWeight: 600, flexShrink: 0 }}>
-                          v{String(user.appVersion).replace(/^v/i, "")}
-                        </Tag>
+                      {user.machineId && (
+                        latestReleaseVersion && isVersionUpToDate(user.appVersion, latestReleaseVersion) ? (
+                          <Tooltip title={`Up to date (v${String(user.appVersion).replace(/^v/i, "")})`}>
+                            <Tag color="success" icon={<CheckCircleFilled />} style={{ fontFamily: "monospace", fontSize: 10, margin: 0, fontWeight: 600, flexShrink: 0 }}>
+                              v{String(user.appVersion).replace(/^v/i, "")}
+                            </Tag>
+                          </Tooltip>
+                        ) : latestReleaseVersion ? (
+                          <Popconfirm
+                            title={`Force install v${latestReleaseVersion} on ${user.name}'s PC?`}
+                            description={`Currently on ${user.appVersion ? "v" + String(user.appVersion).replace(/^v/i, "") : "unknown"}. Tracker will silently update & restart.`}
+                            okText="Force Install"
+                            onConfirm={() => handleForceUpdateUser(user)}
+                          >
+                            <Tooltip title={`Outdated (${user.appVersion ? "v" + String(user.appVersion).replace(/^v/i, "") : "unknown"}) — Click to Force Install v${latestReleaseVersion}`}>
+                              <Button
+                                size="small"
+                                type="primary"
+                                loading={updatingUserId === user.id}
+                                icon={<CloudDownloadOutlined />}
+                                style={{ fontSize: 10, height: 22, padding: "0 7px", background: "#f59e0b", borderColor: "#f59e0b", fontWeight: 600, flexShrink: 0 }}
+                              >
+                                {user.appVersion ? `v${String(user.appVersion).replace(/^v/i, "")} →` : "Update"}
+                              </Button>
+                            </Tooltip>
+                          </Popconfirm>
+                        ) : user.appVersion ? (
+                          <Tag color="cyan" style={{ fontFamily: "monospace", fontSize: 10, margin: 0, fontWeight: 600, flexShrink: 0 }}>
+                            v{String(user.appVersion).replace(/^v/i, "")}
+                          </Tag>
+                        ) : null
                       )}
                     </div>
                     <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8 }}>

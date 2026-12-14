@@ -34,7 +34,7 @@ class UpdateUserRequest extends FormRequest
             'postal_or_zip_code' => 'nullable|string',
             'permanent_address' => 'nullable|string',
             'current_address' => 'nullable|string',
-            'picture_path' => 'nullable|file|image',
+            'picture_path' => $this->hasFile('picture_path') ? 'nullable|file|image' : 'nullable|string',
             'dob' => 'nullable|date',
             'joining_date' => 'nullable|date',
             'hiring_date' => 'nullable|date',
@@ -48,7 +48,6 @@ class UpdateUserRequest extends FormRequest
             'department_id' => 'nullable|exists:departments,id',
             'designation_id' => 'nullable|exists:designations,id',
             'role_id' => 'nullable|exists:roles,id',
-            'allow_direct_chat' => 'nullable|boolean',
         ];
     }
 }

@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, lazy, Suspense, use } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
+import RichCellPreviewEditor from "../Project/RichCellPreviewEditor";
 import {
   AgGridReact,
   gridTheme,
@@ -360,23 +361,140 @@ const UsersTable = ({ users, showDrawer }) => {
       });
     });
 
-  const gridOptions = {
-    onCellDoubleClicked: (params) => {
-      if (params.colDef.field === "actions") return;
-      showDrawer("EditUserColumn", {
-        ...params.data, // Spread all row data
-        field: params.colDef.field, // Column field name
-        value: params.value, // Current cell value
-        id: params.data.id, // Row ID
+  const activeRowIdRef = useRef(null);
+
+  const handleRowClicked = useCallback((event) => {
+    const id = event?.data?.id;
+    if (id === undefined || id === null) return;
+    const nextId = String(id);
+    if (activeRowIdRef.current === nextId) return;
+    activeRowIdRef.current = nextId;
+    document.querySelectorAll(".ag-row.user-row-active").forEach((el) => {
+      el.classList.remove("user-row-active");
+    });
+    const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(nextId) : nextId;
+    document.querySelectorAll(`.ag-row[row-id="${escaped}"]`).forEach((el) => {
+      el.classList.add("user-row-active");
+    });
+  }, []);
+
+  const getRowClass = useCallback((params) => {
+    const id = params?.data?.id;
+    if (id === undefined || id === null) return "";
+    return String(id) === activeRowIdRef.current ? "user-row-active" : "";
+  }, []);
+
+  const enhancedColDefs = useMemo(() => {
+    return colDefs
+      .filter((col) => col.field !== "allow_direct_chat")
+      .map((col) => {
+        if (col.field === "actions") return col;
+        const origRenderer = col.cellRenderer;
+        return {
+          ...col,
+          editable: true,
+          cellEditor: RichCellPreviewEditor,
+          cellEditorPopup: true,
+          cellEditorPopupPosition: "over",
+          cellRenderer: (params) => {
+            const content = origRenderer ? origRenderer(params) : (params.value ?? "");
+            return (
+              <div className="user-editable-cell">
+                <button
+                  type="button"
+                  className="user-cell-edit-btn"
+                  title={`Edit ${col.headerName || col.field}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    showDrawer("EditUserColumn", {
+                      ...params.data,
+                      field: col.field,
+                      value: params.value,
+                      id: params.data?.id,
+                    });
+                  }}
+                >
+                  <EditOutlined style={{ fontSize: 10 }} />
+                </button>
+                <span className="user-editable-cell-content">{content}</span>
+              </div>
+            );
+          },
+        };
       });
-    },
-  };
+  }, [colDefs, showDrawer]);
+
   return (
     <>
+      <style>{`
+        .user-editable-cell {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          min-width: 0;
+        }
+        .user-editable-cell-content {
+          display: block;
+          width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .user-cell-edit-btn {
+          position: absolute;
+          top: 1px;
+          left: 1px;
+          z-index: 6;
+          width: 16px;
+          height: 16px;
+          padding: 0;
+          border: 1px solid #93c5fd;
+          border-radius: 3px;
+          background: rgba(239, 246, 255, 0.96);
+          color: #1d4ed8;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          opacity: 0;
+          pointer-events: none;
+          transform: scale(0.88);
+          transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+        }
+        .ag-cell:hover .user-cell-edit-btn {
+          opacity: 1;
+          pointer-events: auto;
+          transform: scale(1);
+        }
+        .user-cell-edit-btn:hover {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: #ffffff;
+        }
+        .ag-row.ag-row-hover:not(.user-row-active),
+        .ag-row.ag-row-hover:not(.user-row-active) .ag-cell {
+          background-color: #f1f5f9 !important;
+        }
+        .ag-row.user-row-active,
+        .ag-row.user-row-active .ag-cell {
+          background-color: #dbeafe !important;
+        }
+        .ag-row.user-row-active {
+          box-shadow: inset 0 1px 0 #93c5fd, inset 0 -1px 0 #93c5fd;
+        }
+        .ag-row.user-row-active.ag-row-hover,
+        .ag-row.user-row-active.ag-row-hover .ag-cell {
+          background-color: #bfdbfe !important;
+        }
+      `}</style>
       <AgGridReact
         rowData={rowData}
-        {...gridOptions}
-        columnDefs={colDefs}
+        getRowId={(params) => String(params.data.id)}
+        columnDefs={enhancedColDefs}
+        onRowClicked={handleRowClicked}
+        getRowClass={getRowClass}
         defaultColDef={{
           ...defaultColDef,
           flex: undefined,
