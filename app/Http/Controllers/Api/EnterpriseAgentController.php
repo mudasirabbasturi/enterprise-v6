@@ -199,7 +199,16 @@ class EnterpriseAgentController extends Controller
         $machine = $machineId ? TrackerMachine::where('machine_id', $machineId)->first() : null;
 
         if ($machine) {
-            $machine->update(['last_ping_at' => now(), 'ip_address' => $request->ip(), 'runner_status' => 'active_socket']);
+            $machinePatch = [
+                'last_ping_at' => now(),
+                'ip_address' => $request->ip(),
+                'runner_status' => 'active_socket',
+            ];
+            $appVer = trim((string) $request->query('app_version', ''));
+            if ($appVer !== '') {
+                $machinePatch['app_version'] = mb_substr($appVer, 0, 32);
+            }
+            $machine->update($machinePatch);
         }
 
         $cfg = $this->buildAgentConfig($user, $machine);
@@ -435,6 +444,13 @@ class EnterpriseAgentController extends Controller
         $user = $request->user();
         if (is_array($request->input('audio_info'))) {
             self::saveUserAudioInfo((int) $user->id, $request->input('audio_info'));
+        }
+        $appVer = trim((string) $request->input('app_version', ''));
+        if ($appVer !== '' && !empty($data['machine_id'])) {
+            TrackerMachine::where('machine_id', $data['machine_id'])->update([
+                'app_version' => mb_substr($appVer, 0, 32),
+                'last_ping_at' => now(),
+            ]);
         }
         foreach ($data['segments'] as $seg) {
             try {

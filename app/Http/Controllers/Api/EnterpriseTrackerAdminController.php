@@ -70,42 +70,52 @@ class EnterpriseTrackerAdminController extends Controller
 
         $tzOffsetSec = Carbon::now(config('app.timezone'))->offset;
 
+        $formatShot = function ($s, ?string $fallbackUserName = null) use ($tzOffsetSec) {
+            $imageUrl = !empty($s->drive_file_id)
+                ? '/api/track/screenshot/image/' . $s->drive_file_id
+                : ($s->file_path ? '/' . ltrim($s->file_path, '/') : '');
+
+            $captured = $s->screenshot_time ?? $s->created_at;
+            if ($s->screenshot_time && $s->created_at && $tzOffsetSec !== 0) {
+                $diff = $s->created_at->timestamp - $s->screenshot_time->timestamp;
+                if (abs($diff - $tzOffsetSec) <= 120) {
+                    $captured = $s->screenshot_time->copy()->addSeconds($tzOffsetSec);
+                }
+            }
+
+            return [
+                'id' => $s->id,
+                'screenshot_id' => $s->screenshot_id,
+                'user_id' => $s->user_id,
+                'user_name' => $s->user?->name ?? $fallbackUserName ?? "User #{$s->user_id}",
+                'machine_id' => $s->machine_id,
+                'captured_at' => $captured?->toIso8601String(),
+                'app_name' => $s->app_name ?? 'Desktop',
+                'window_title' => $s->window_title ?? '',
+                'capture_mode' => $s->capture_mode ?? 'combined',
+                'monitor' => $s->monitor ?? 1,
+                'size_kb' => $s->size_kb ?? 60,
+                'clicks' => $s->clicks ?? 0,
+                'keystrokes' => $s->keystrokes ?? 0,
+                'activity_pct' => $s->activity_pct ?? 0,
+                'blurred' => (bool) ($s->blurred ?? false),
+                'image_url' => $imageUrl,
+            ];
+        };
+
         $screenshots = UserScreenshot::with('user:id,name,department_id')
             ->latest('id')
             ->limit(200)
             ->get()
-            ->map(function ($s) use ($tzOffsetSec) {
-                $imageUrl = !empty($s->drive_file_id)
-                    ? '/api/track/screenshot/image/' . $s->drive_file_id
-                    : ($s->file_path ? '/' . ltrim($s->file_path, '/') : '');
+            ->map(fn ($s) => $formatShot($s));
 
-                $captured = $s->screenshot_time ?? $s->created_at;
-                if ($s->screenshot_time && $s->created_at && $tzOffsetSec !== 0) {
-                    $diff = $s->created_at->timestamp - $s->screenshot_time->timestamp;
-                    if (abs($diff - $tzOffsetSec) <= 120) {
-                        $captured = $s->screenshot_time->copy()->addSeconds($tzOffsetSec);
-                    }
-                }
-
-                return [
-                    'id' => $s->id,
-                    'screenshot_id' => $s->screenshot_id,
-                    'user_id' => $s->user_id,
-                    'user_name' => $s->user?->name ?? "User #{$s->user_id}",
-                    'machine_id' => $s->machine_id,
-                    'captured_at' => $captured?->toIso8601String(),
-                    'app_name' => $s->app_name ?? 'Desktop',
-                    'window_title' => $s->window_title ?? '',
-                    'capture_mode' => $s->capture_mode ?? 'combined',
-                    'monitor' => $s->monitor ?? 1,
-                    'size_kb' => $s->size_kb ?? 60,
-                    'clicks' => $s->clicks ?? 0,
-                    'keystrokes' => $s->keystrokes ?? 0,
-                    'activity_pct' => $s->activity_pct ?? 0,
-                    'blurred' => (bool) ($s->blurred ?? false),
-                    'image_url' => $imageUrl,
-                ];
-            });
+        // Ensure every active user's true latest screenshot is included even if it is older than the last 200 global shots (e.g. a month or year ago)
+        $seenUserIds = $screenshots->pluck('user_id')->unique()->flip();
+        foreach ($users as $u) {
+            if (!$seenUserIds->has($u->id) && $u->latestScreenshot) {
+                $screenshots->push($formatShot($u->latestScreenshot, $u->name));
+            }
+        }
 
         $settings = EnterpriseAgentController::getSettings();
         $ablyKey = (string) (EnterpriseConfig::get('tracker_ably_api_key') ?: env('ABLY_API_KEY', ''));
