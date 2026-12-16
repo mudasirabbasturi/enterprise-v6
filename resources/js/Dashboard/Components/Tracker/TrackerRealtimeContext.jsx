@@ -129,10 +129,14 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
   const [trackerSettings, setTrackerSettings] = useState(DEFAULT_SETTINGS);
   const [pendingAuthActions, setPendingAuthActions] = useState({});
   const [liveViewUser, setLiveViewUser] = useState(null);
-  const [voiceCallUser, setVoiceCallUser] = useState(null);
+  const [voiceCallParticipants, setVoiceCallParticipants] = useState([]);
   const [voiceCallMode, setVoiceCallMode] = useState("audio_only");
+  const [incomingCallQueue, setIncomingCallQueue] = useState([]);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const ablyConnRef = useRef(null);
+  const voiceParticipantsRef = useRef([]);
+  voiceParticipantsRef.current = voiceCallParticipants;
+  const voiceCallUser = voiceCallParticipants[0] || null;
 
   const refreshData = useCallback(async () => {
     if (!enabled) return;
@@ -220,7 +224,90 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
       onStatusChange: (st) => setAblyStatus(st),
     });
     ablyConnRef.current = conn;
+
+    // Subscribe Super Admin to Employee -> Admin call requests on tenant:1:admin-calls
+    const client = conn?.client;
+    let adminCallsCh = null;
+    const publishDeviceCallStatus = (machineId, payload) => {
+      if (!client || !machineId) return;
+      try {
+        const devCh = client.channels.get(`tenant:1:device:${machineId}`);
+        devCh.publish("call-status", payload).catch(() => {});
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const onCallRequest = (msg) => {
+      let raw = msg?.data;
+      if (typeof raw === "string") {
+        try { raw = JSON.parse(raw); } catch { raw = {}; }
+      }
+      if (!raw || !raw.machine_id) return;
+      const reqId = String(raw.request_id || `req-${Date.now()}`);
+      const inActiveCall = voiceParticipantsRef.current.length > 0;
+
+      setIncomingCallQueue((prev) => {
+        if (prev.some((r) => r.request_id === reqId || r.machine_id === raw.machine_id)) {
+          return prev;
+        }
+        const status = inActiveCall ? "queued" : "ringing";
+        const position = prev.length + 1;
+        publishDeviceCallStatus(raw.machine_id, {
+          request_id: reqId,
+          status,
+          position,
+          message:
+            status === "queued"
+              ? `Admin is on another call — You are #${position} in queue, please hold...`
+              : "Ringing Super Admin...",
+        });
+        return [
+          ...prev,
+          {
+            request_id: reqId,
+            user_id: raw.user_id,
+            user_name: raw.user_name || "Employee",
+            machine_id: raw.machine_id,
+            status,
+            requested_at: raw.requested_at || new Date().toISOString(),
+          },
+        ];
+      });
+    };
+
+    const onCallCancel = (msg) => {
+      let raw = msg?.data;
+      if (typeof raw === "string") {
+        try { raw = JSON.parse(raw); } catch { raw = {}; }
+      }
+      if (!raw) return;
+      setIncomingCallQueue((prev) =>
+        prev.filter(
+          (r) =>
+            (raw.request_id ? r.request_id !== String(raw.request_id) : true) &&
+            (raw.machine_id ? r.machine_id !== raw.machine_id : true)
+        )
+      );
+    };
+
+    if (client) {
+      try {
+        adminCallsCh = client.channels.get("tenant:1:admin-calls");
+        adminCallsCh.subscribe("call-request", onCallRequest);
+        adminCallsCh.subscribe("call-cancel", onCallCancel);
+      } catch (e) {
+        console.warn("[EnterpriseTracker] admin-calls subscribe error:", e?.message);
+      }
+    }
+
     return () => {
+      try {
+        adminCallsCh?.unsubscribe("call-request", onCallRequest);
+        adminCallsCh?.unsubscribe("call-cancel", onCallCancel);
+      } catch {
+        /* ignore */
+      }
       conn?.close();
       ablyConnRef.current = null;
     };
@@ -538,6 +625,77 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
 
   const getAblyClient = useCallback(() => ablyConnRef.current?.client || null, []);
 
+  const sendCallStatusToDevice = useCallback((machineId, payload) => {
+    const client = ablyConnRef.current?.client;
+    if (!client || !machineId) return;
+    try {
+      client.channels.get(`tenant:1:device:${machineId}`).publish("call-status", payload).catch(() => {});
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const acceptQueuedCall = useCallback(
+    (req, joinMode = "replace") => {
+      if (!req?.machine_id) return;
+      setIncomingCallQueue((prev) => prev.filter((r) => r.request_id !== req.request_id));
+      sendCallStatusToDevice(req.machine_id, {
+        request_id: req.request_id,
+        status: "accepted",
+        message: joinMode === "group" ? "Super Admin added you to the Group Call." : "Super Admin accepted your call.",
+      });
+      const existingUser = users.find((u) => Number(u.id) === Number(req.user_id) || u.machineId === req.machine_id);
+      const targetUser = {
+        ...(existingUser || {}),
+        id: existingUser?.id || req.user_id || req.machine_id,
+        name: existingUser?.name || req.user_name || "Employee",
+        machineId: existingUser?.machineId || req.machine_id,
+        employeeInitiated: true,
+      };
+      setLiveViewUser(null);
+      setVoiceCallMode("audio_only");
+      if (joinMode === "group") {
+        setVoiceCallParticipants((prev) =>
+          prev.some((p) => p.machineId === targetUser.machineId) ? prev : [...prev, targetUser]
+        );
+      } else {
+        setVoiceCallParticipants([targetUser]);
+      }
+    },
+    [users, sendCallStatusToDevice]
+  );
+
+  const holdQueuedCall = useCallback(
+    (req) => {
+      if (!req?.machine_id) return;
+      setIncomingCallQueue((prev) => {
+        const idx = prev.findIndex((r) => r.request_id === req.request_id);
+        const pos = idx >= 0 ? idx + 1 : 1;
+        sendCallStatusToDevice(req.machine_id, {
+          request_id: req.request_id,
+          status: "queued",
+          position: pos,
+          message: `Super Admin placed you on hold (Queue #${pos}) — please wait...`,
+        });
+        return prev.map((r) => (r.request_id === req.request_id ? { ...r, status: "queued" } : r));
+      });
+    },
+    [sendCallStatusToDevice]
+  );
+
+  const declineQueuedCall = useCallback(
+    (req) => {
+      if (!req?.machine_id) return;
+      setIncomingCallQueue((prev) => prev.filter((r) => r.request_id !== req.request_id));
+      sendCallStatusToDevice(req.machine_id, {
+        request_id: req.request_id,
+        status: "declined",
+        message: "Super Admin declined or is unavailable right now.",
+      });
+    },
+    [sendCallStatusToDevice]
+  );
+
   const value = {
     loading,
     ablyStatus,
@@ -552,7 +710,9 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
     pendingAuthActions,
     liveViewUser,
     voiceCallUser,
+    voiceCallParticipants,
     voiceCallMode,
+    incomingCallQueue,
     settingsModalOpen,
     setSettingsModalOpen,
     refreshData,
@@ -574,24 +734,45 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
     pushTrackerUpdate,
     deleteTrackerRelease,
     openLiveView: (u) => {
-      setVoiceCallUser(null);
+      setVoiceCallParticipants([]);
       setLiveViewUser(u);
     },
     closeLiveView: () => setLiveViewUser(null),
     startVoiceCall: (u) => {
       setLiveViewUser(null);
       setVoiceCallMode("audio_only");
-      setVoiceCallUser(u);
+      setVoiceCallParticipants(u ? [u] : []);
+    },
+    startGroupVoiceCall: (usersList = []) => {
+      const valid = (usersList || []).filter((u) => u && u.machineId);
+      if (valid.length === 0) return;
+      setLiveViewUser(null);
+      setVoiceCallMode("audio_only");
+      setVoiceCallParticipants(valid);
+    },
+    addUserToGroupCall: (u) => {
+      if (!u?.machineId) return;
+      setLiveViewUser(null);
+      setVoiceCallMode("audio_only");
+      setVoiceCallParticipants((prev) =>
+        prev.some((p) => p.machineId === u.machineId) ? prev : [...prev, u]
+      );
+    },
+    removeUserFromGroupCall: (machineId) => {
+      setVoiceCallParticipants((prev) => prev.filter((p) => p.machineId !== machineId));
     },
     startListenMode: (u) => {
       setLiveViewUser(null);
       setVoiceCallMode("listen_only");
-      setVoiceCallUser(u);
+      setVoiceCallParticipants(u ? [u] : []);
     },
     endVoiceCall: () => {
-      setVoiceCallUser(null);
+      setVoiceCallParticipants([]);
       setVoiceCallMode("audio_only");
     },
+    acceptQueuedCall,
+    holdQueuedCall,
+    declineQueuedCall,
     getAblyClient,
   };
 

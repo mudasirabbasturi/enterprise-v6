@@ -306,6 +306,7 @@ class EnterpriseAgentController extends Controller
             "{$prefix}:device:{$machineId}" => ['subscribe', 'publish'],
             "{$prefix}:config" => ['subscribe'],
             "{$prefix}:monitor" => ['subscribe', 'publish', 'presence'],
+            "{$prefix}:admin-calls" => ['publish'],
         ];
 
         return response()->json($ably->createTokenRequest("user-{$user->id}-{$machineId}", $capability));

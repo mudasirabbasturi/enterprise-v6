@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import axios from "axios";
-import { Card, Row, Col, Badge, Tag, Input, Select, Button, Space, Empty, Tooltip, Spin, Popconfirm, notification } from "antd";
+import { Card, Row, Col, Badge, Tag, Input, Select, Button, Space, Empty, Tooltip, Spin, Popconfirm, Modal, Checkbox, notification } from "antd";
 import {
   SearchOutlined,
   CameraOutlined,
@@ -13,6 +13,7 @@ import {
   SettingOutlined,
   CheckCircleFilled,
   CloudDownloadOutlined,
+  TeamOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -38,6 +39,7 @@ const LastScreenshots = () => {
     deleteScreenshots,
     openLiveView,
     startVoiceCall,
+    startGroupVoiceCall,
     startListenMode,
     trackerSettings,
     releases,
@@ -65,6 +67,24 @@ const LastScreenshots = () => {
 
   const [api, contextHolder] = notification.useNotification();
   const [updatingUserId, setUpdatingUserId] = useState(null);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [groupSelectedIds, setGroupSelectedIds] = useState([]);
+
+  const onlineUsers = useMemo(
+    () => (users || []).filter((u) => u.machineId && u.runnerStatus === "active_socket"),
+    [users]
+  );
+
+  const handleStartGroupCall = () => {
+    const picked = onlineUsers.filter((u) => groupSelectedIds.includes(u.id));
+    if (picked.length === 0) {
+      api.warning({ message: "Select Employees", description: "Please select at least one online employee." });
+      return;
+    }
+    startGroupVoiceCall(picked);
+    setGroupModalOpen(false);
+    setGroupSelectedIds([]);
+  };
 
   const handleForceUpdateUser = async (user) => {
     setUpdatingUserId(user.id);
@@ -226,6 +246,18 @@ const LastScreenshots = () => {
             </div>
           </div>
           <Space wrap>
+            <Button
+              type="primary"
+              style={{ background: "#16a34a", borderColor: "#16a34a" }}
+              icon={<TeamOutlined />}
+              disabled={onlineUsers.length === 0}
+              onClick={() => {
+                setGroupSelectedIds(onlineUsers.map((u) => u.id));
+                setGroupModalOpen(true);
+              }}
+            >
+              Group Call ({onlineUsers.length})
+            </Button>
             <Button icon={<SettingOutlined />} onClick={() => setSettingsModalOpen(true)}>
               Tracker Settings
             </Button>
@@ -435,6 +467,45 @@ const LastScreenshots = () => {
           })}
         </Row>
       )}
+
+      <Modal
+        open={groupModalOpen}
+        onCancel={() => setGroupModalOpen(false)}
+        onOk={handleStartGroupCall}
+        okText={`Start Group Call (${groupSelectedIds.length})`}
+        okButtonProps={{ disabled: groupSelectedIds.length === 0, style: { background: "#16a34a", borderColor: "#16a34a" } }}
+        title="Start Direct Group Voice Call"
+        centered
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontSize: 12, color: "#64748b" }}>
+            Select online employees to join a live multi-user Group Call. Everyone will hear you and each other.
+          </div>
+          <Checkbox
+            checked={onlineUsers.length > 0 && groupSelectedIds.length === onlineUsers.length}
+            indeterminate={groupSelectedIds.length > 0 && groupSelectedIds.length < onlineUsers.length}
+            onChange={(e) => setGroupSelectedIds(e.target.checked ? onlineUsers.map((u) => u.id) : [])}
+          >
+            <strong>Select All Online ({onlineUsers.length})</strong>
+          </Checkbox>
+          <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid #e2e8f0", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+            {onlineUsers.map((u) => (
+              <Checkbox
+                key={u.id}
+                checked={groupSelectedIds.includes(u.id)}
+                onChange={(e) => {
+                  setGroupSelectedIds((prev) =>
+                    e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id)
+                  );
+                }}
+              >
+                <span style={{ fontWeight: 600 }}>{u.name}</span>{" "}
+                <span style={{ fontSize: 11, color: "#64748b" }}>({u.department} · {u.machineId})</span>
+              </Checkbox>
+            ))}
+          </div>
+        </div>
+      </Modal>
 
       <ScreenshotLightbox
         open={lightboxOpen}
