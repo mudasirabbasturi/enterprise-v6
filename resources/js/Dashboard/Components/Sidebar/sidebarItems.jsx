@@ -264,13 +264,18 @@ export const getSidebarItems = ({
       ]
       : []),
 
-    // Standalone AI Assistant
+    // Standalone AI Assistant & Multi-Agent Pipeline
     ...(can("V/U Config")
       ? [
         {
           key: "ai-assistant",
           label: <Link href={route("ai-assistant.index")}>AI Assistant</Link>,
           icon: <RobotOutlined style={{ fontSize: "20px", color: "#6366f1" }} />,
+        },
+        {
+          key: "ai-agents-dashboard",
+          label: <Link href={route("ai-agents.dashboard")}>AI Agent Pipeline</Link>,
+          icon: <ThunderboltOutlined style={{ fontSize: "20px", color: "#7c3aed" }} />,
         },]
       : []),
     ...(can("V/U Config")
@@ -289,6 +294,11 @@ export const getSidebarItems = ({
               key: "tracker-release-settings",
               label: <Link href={route("settings.tracker-release.index")}>Tracker App Release</Link>,
               icon: <UploadOutlined />,
+            },
+            {
+              key: "ai-agent-release-settings",
+              label: <Link href={route("settings.ai-agent-release.index")}>AI Agent App Release</Link>,
+              icon: <RobotOutlined />,
             },
             {
               key: "pusher-settings",

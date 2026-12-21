@@ -302,6 +302,13 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/ai-assistant/conversations/{id}', [\App\Http\Controllers\AiAssistantController::class, 'deleteConversation'])->name('ai-assistant.conversations.delete');
     Route::post('/ai-assistant/conversations/clear', [\App\Http\Controllers\AiAssistantController::class, 'clearAllConversations'])->name('ai-assistant.conversations.clear');
 
+    // Phase 1 & 2: Project Multi-Agent AI Estimation Pipeline & Approval Dashboard
+    Route::get('/ai-agents/dashboard', [\App\Http\Controllers\ProjectMultiAgentController::class, 'dashboard'])->name('ai-agents.dashboard');
+    Route::get('/projects/{project}/ai-agents', [\App\Http\Controllers\ProjectMultiAgentController::class, 'show'])->name('project.ai-agents.show');
+    Route::post('/projects/{project}/ai-agents/run', [\App\Http\Controllers\ProjectMultiAgentController::class, 'run'])->name('project.ai-agents.run');
+    Route::post('/projects/{project}/ai-agents/approval', [\App\Http\Controllers\ProjectMultiAgentController::class, 'approve'])->name('project.ai-agents.approve');
+    Route::get('/projects/{project}/ai-agents/export-boq', [\App\Http\Controllers\ProjectMultiAgentController::class, 'exportBoq'])->name('project.ai-agents.export-boq');
+
     // System Settings & Configurations (Strictly requires 'V/U Config' permission)
     Route::middleware('permission.config')->group(function () {
         // Google Drive Cloud Storage Settings
@@ -321,11 +328,19 @@ Route::middleware(['auth'])->group(function () {
         // Desktop Tracker App Release & Update Management
         Route::get('/settings/tracker-release', [\App\Http\Controllers\TrackerReleaseController::class, 'index'])->name('settings.tracker-release.index');
         Route::post('/settings/tracker-release/upload', [\App\Http\Controllers\TrackerReleaseController::class, 'upload'])->name('settings.tracker-release.upload');
+
+        // Desktop AI Agent App Release & Update Management
+        Route::get('/settings/ai-agent-release', [\App\Http\Controllers\AiAgentReleaseController::class, 'index'])->name('settings.ai-agent-release.index');
+        Route::post('/settings/ai-agent-release/store', [\App\Http\Controllers\AiAgentReleaseController::class, 'store'])->name('settings.ai-agent-release.store');
+        Route::delete('/settings/ai-agent-release/{id}', [\App\Http\Controllers\AiAgentReleaseController::class, 'destroy'])->name('settings.ai-agent-release.destroy');
     });
 
     
 
 });
+
+// Public endpoint for Desktop AI Agent auto-update version check
+Route::get('/ai-agent/latest-release', [\App\Http\Controllers\AiAgentReleaseController::class, 'latest'])->name('ai-agent.latest-release');
 
 
 Route::get('/job/apply',[CandidateController::class, 'applicationForm'])->name('application.form');

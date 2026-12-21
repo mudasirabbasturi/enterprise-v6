@@ -34,9 +34,11 @@ import {
   LockOutlined,
   UnlockOutlined,
   FileExcelOutlined,
-  CommentOutlined
+  CommentOutlined,
+  RobotOutlined
 } from "@ant-design/icons";
 import RichCellPreviewEditor from "./RichCellPreviewEditor";
+import ProjectAiAgentsModal from "./ProjectAiAgentsModal";
 
 
 const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
@@ -84,6 +86,7 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkStatus, setBulkStatus] = useState("Completed");
   const [bulkUpdating, setBulkUpdating] = useState(false);
+  const [aiModalProject, setAiModalProject] = useState(null);
   const activeRowIdRef = useRef(null);
 
   const handleRowClicked = useCallback((event) => {
@@ -815,6 +818,16 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
       cellRenderer: (params) => (
         <>
           <div className="btn-group btn-group-sm">
+            <Tooltip
+              className="btn btn-sm me-1"
+              style={{ background: "#7c3aed", borderColor: "#7c3aed", color: "#fff" }}
+              title="Multi-Agent AI (Scope · Excel BOQ · QA)"
+              color="purple"
+              placement="leftTop"
+              onClick={() => setAiModalProject(params.data)}
+            >
+              <RobotOutlined />
+            </Tooltip>
             <Tooltip
               className="btn btn-success btn-sm me-1"
               title={`View Full Records`}
@@ -2155,6 +2168,11 @@ const ProjectsTable = ({ projects, showDrawer, setRowData, api, onClose }) => {
         rowSelection={rowSelectionConfig}
       />
 
+      <ProjectAiAgentsModal
+        project={aiModalProject}
+        open={Boolean(aiModalProject)}
+        onClose={() => setAiModalProject(null)}
+      />
     </>
   );
 };
