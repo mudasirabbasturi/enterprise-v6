@@ -274,6 +274,7 @@ const UserTracking = () => {
       screenshot_interval_override: user.screenshotIntervalOverride ?? null,
       preferred_input_device: user.preferredInputDevice || "auto",
       preferred_output_device: user.preferredOutputDevice || "auto",
+      allow_break: user.allowBreak !== false,
     });
   };
 
@@ -285,6 +286,7 @@ const UserTracking = () => {
         screenshot_interval_override,
         preferred_input_device,
         preferred_output_device,
+        allow_break,
         ...actionModesOnly
       } = modesDraft;
       await updateUserPolicy(modesModalUser.id, {
@@ -292,6 +294,7 @@ const UserTracking = () => {
         screenshotIntervalOverride: screenshot_interval_override,
         preferredInputDevice: preferred_input_device || "auto",
         preferredOutputDevice: preferred_output_device || "auto",
+        allowBreak: allow_break !== false,
       });
       api.success({
         message: "Settings Saved & Pushed",
@@ -773,6 +776,22 @@ const UserTracking = () => {
           style={{ maxHeight: "65vh", paddingRight: 14 }}
         >
         <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 6 }}>
+          {/* Allow / Lock Take Break Button */}
+          <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <div>
+              <div style={{ fontWeight: 600 }}>Allow "Take Break" (Pause Tracking)</div>
+              <div style={{ fontSize: 11, color: "#64748b" }}>
+                Turn OFF to hide the Take Break button so this employee cannot pause screenshots.
+              </div>
+            </div>
+            <Switch
+              checked={modesDraft.allow_break !== false}
+              checkedChildren="Allowed"
+              unCheckedChildren="Locked"
+              onChange={(checked) => setModesDraft((p) => ({ ...p, allow_break: checked }))}
+            />
+          </div>
+
           {/* Standalone Auto-Screenshot Interval */}
           <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>

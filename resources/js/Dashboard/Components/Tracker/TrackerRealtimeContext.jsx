@@ -59,6 +59,7 @@ function mapUser(u) {
         : null,
     preferredInputDevice: u.preferred_input_device || "auto",
     preferredOutputDevice: u.preferred_output_device || "auto",
+    allowBreak: u.allow_break !== undefined ? Boolean(u.allow_break) : true,
     audioInfo: u.audio_info || null,
     privacyBlur: Boolean(u.privacy_blur),
     ipPolicy: {
@@ -360,6 +361,9 @@ export const TrackerRealtimeProvider = ({ enabled = false, children }) => {
       }
       if (patch.preferredOutputDevice !== undefined) {
         payload.preferred_output_device = patch.preferredOutputDevice;
+      }
+      if (patch.allowBreak !== undefined) {
+        payload.allow_break = Boolean(patch.allowBreak);
       }
       if (patch.privacyBlur !== undefined) payload.privacy_blur = patch.privacyBlur;
       if (patch.ipPolicy !== undefined) {

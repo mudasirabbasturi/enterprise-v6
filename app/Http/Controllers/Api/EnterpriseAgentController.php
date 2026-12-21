@@ -549,6 +549,7 @@ class EnterpriseAgentController extends Controller
             'screenshot_interval' => $interval,
             'preferred_input_device' => (string) ($saved['preferred_input_device'] ?? 'auto') ?: 'auto',
             'preferred_output_device' => (string) ($saved['preferred_output_device'] ?? 'auto') ?: 'auto',
+            'allow_break' => array_key_exists('allow_break', $saved) ? (bool) $saved['allow_break'] : true,
         ];
     }
 
@@ -573,6 +574,9 @@ class EnterpriseAgentController extends Controller
         if (array_key_exists('preferred_output_device', $input)) {
             $val = trim((string) ($input['preferred_output_device'] ?? 'auto'));
             $current['preferred_output_device'] = $val !== '' ? $val : 'auto';
+        }
+        if (array_key_exists('allow_break', $input)) {
+            $current['allow_break'] = (bool) $input['allow_break'];
         }
 
         $all[(string) $userId] = $current;
@@ -624,6 +628,7 @@ class EnterpriseAgentController extends Controller
             'screenshot_interval' => $effectiveInterval,
             'preferred_input_device' => $overrides['preferred_input_device'],
             'preferred_output_device' => $overrides['preferred_output_device'],
+            'allow_break' => (bool) ($overrides['allow_break'] ?? true),
             'standby_poll_interval_sec' => (int) ($settings['standby_poll_interval_sec'] ?? 30),
             'idle_threshold_mins' => (int) ($settings['idle_threshold_mins'] ?? 5),
             'webp_quality' => (int) ($settings['webp_quality'] ?? 75),

@@ -65,6 +65,7 @@ class EnterpriseTrackerAdminController extends Controller
                 $u->setAttribute('screenshot_interval_override', $overrides['screenshot_interval']);
                 $u->setAttribute('preferred_input_device', $overrides['preferred_input_device']);
                 $u->setAttribute('preferred_output_device', $overrides['preferred_output_device']);
+                $u->setAttribute('allow_break', (bool) ($overrides['allow_break'] ?? true));
                 $u->setAttribute('audio_info', EnterpriseAgentController::getUserAudioInfo((int) $u->id));
             });
 
@@ -164,6 +165,9 @@ class EnterpriseTrackerAdminController extends Controller
         if ($request->has('preferred_output_device')) {
             $overridePatch['preferred_output_device'] = $request->input('preferred_output_device');
         }
+        if ($request->has('allow_break')) {
+            $overridePatch['allow_break'] = (bool) $request->input('allow_break');
+        }
         if (!empty($overridePatch)) {
             $overrides = EnterpriseAgentController::saveUserOverrides((int) $user->id, $overridePatch);
         }
@@ -183,6 +187,7 @@ class EnterpriseTrackerAdminController extends Controller
             'screenshot_interval' => $effectiveInterval,
             'preferred_input_device' => $overrides['preferred_input_device'],
             'preferred_output_device' => $overrides['preferred_output_device'],
+            'allow_break' => (bool) ($overrides['allow_break'] ?? true),
             'privacy_blur' => (bool) ($user->privacy_blur ?? false),
             'ip_policy' => $user->ip_policy ?? ['mode' => 'office_only', 'inherit_global_ips' => true, 'user_allowed_ips' => []],
         ];
@@ -196,6 +201,7 @@ class EnterpriseTrackerAdminController extends Controller
         $fresh->setAttribute('screenshot_interval_override', $overrides['screenshot_interval']);
         $fresh->setAttribute('preferred_input_device', $overrides['preferred_input_device']);
         $fresh->setAttribute('preferred_output_device', $overrides['preferred_output_device']);
+        $fresh->setAttribute('allow_break', (bool) ($overrides['allow_break'] ?? true));
         $fresh->setAttribute('audio_info', EnterpriseAgentController::getUserAudioInfo((int) $user->id));
         return response()->json(['ok' => true, 'user' => $fresh]);
     }
