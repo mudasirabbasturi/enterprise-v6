@@ -290,9 +290,12 @@ class EnterpriseAgentController extends Controller
                 'expires_at' => $n->expires_at?->toIso8601String(),
             ]);
 
+        $dueTodayRows = \App\Services\ProjectDueNotifier::getDueTodayForUser((int) $user->id);
+        $merged = array_merge($dueTodayRows, $rows->all());
+
         return response()->json([
             'retention_days' => $retentionDays,
-            'notifications' => $rows,
+            'notifications' => $merged,
         ]);
     }
 

@@ -12,6 +12,7 @@ import {
   Table,
   Spin,
   Checkbox,
+  Steps,
   notification,
 } from "antd";
 import {
@@ -43,6 +44,8 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
   const [applyPoints, setApplyPoints] = useState(false);
   const [savingApproval, setSavingApproval] = useState(false);
   const [dispatchingDesktop, setDispatchingDesktop] = useState(false);
+  const [blueprintUrl, setBlueprintUrl] = useState("");
+  const [targetTrades, setTargetTrades] = useState(["flooring_sf"]);
 
   useEffect(() => {
     if (!open || !project?.id) return;
@@ -136,10 +139,13 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
     if (!project?.id) return;
     setDispatchingDesktop(true);
     try {
-      await axios.post(`/projects/${project.id}/ai-agents/dispatch-desktop`);
+      await axios.post(`/projects/${project.id}/ai-agents/dispatch-desktop`, {
+        blueprint_url: blueprintUrl.trim(),
+        target_trades: targetTrades,
+      });
       api.success({
-        message: "Sent to Desktop AI Agent",
-        description: `${project.project_title} is now in the Desktop AI Operator's job queue.`,
+        message: "Dispatched to Desktop 8-Agent Pipeline",
+        description: `${project.project_title} queued for Agents 2–5 (${targetTrades.join(", ")}).`,
         placement: "topRight",
       });
     } catch (err) {
@@ -374,7 +380,7 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
         <Space>
           <RobotOutlined style={{ color: "#7c3aed", fontSize: 18 }} />
           <span>Multi-Agent AI Pipeline — {project?.project_title || ""}</span>
-          <Tag color="purple">Phase 2 · Human-in-the-Loop</Tag>
+          <Tag color="purple">8-Agent Pipeline</Tag>
         </Space>
       }
     >
@@ -386,6 +392,34 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
       ) : (
         <SimpleBar autoHide={false} style={{ maxHeight: "74vh", paddingRight: 12 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {/* 8-Agent Pipeline Stepper */}
+            <div style={{ background: "#f5f3ff", border: "1px solid #ddd6fe", borderRadius: 10, padding: "10px 14px" }}>
+              <Steps
+                size="small"
+                current={
+                  approval.status === "approved"
+                    ? 7
+                    : qa
+                    ? 6
+                    : boq
+                    ? 5
+                    : scope
+                    ? 1
+                    : 0
+                }
+                items={[
+                  { title: "1. Intake" },
+                  { title: "2. Schedule" },
+                  { title: "3. CAD Walls" },
+                  { title: "4. Marking" },
+                  { title: "5. Visual QA" },
+                  { title: "6. Excel BOQ" },
+                  { title: "7. Audit" },
+                  { title: "8. Approve" },
+                ]}
+              />
+            </div>
+
             {/* Controls Bar */}
             <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12 }}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
@@ -416,13 +450,31 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
                     style={{ borderColor: "#2563eb", color: "#2563eb", fontWeight: 600 }}
                     onClick={dispatchToDesktop}
                   >
-                    Send to Desktop Agent
+                    Dispatch to Desktop Agent (Agents 2–5)
                   </Button>
                 </Space>
                 <Space size={6}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: "#475569" }}>Waste %:</span>
                   <InputNumber size="small" min={0} max={50} value={wastePct} onChange={(v) => setWastePct(v ?? 10)} style={{ width: 68 }} />
                 </Space>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 8 }}>
+                <Input
+                  size="small"
+                  placeholder="Optional Blueprint PDF URL / Drive Link for Desktop Agent..."
+                  value={blueprintUrl}
+                  onChange={(e) => setBlueprintUrl(e.target.value)}
+                  style={{ flex: 1, minWidth: 240 }}
+                />
+                <Checkbox.Group
+                  value={targetTrades}
+                  onChange={setTargetTrades}
+                  options={[
+                    { label: "4A. Flooring (SF)", value: "flooring_sf" },
+                    { label: "4B. Walls (LF)", value: "walls_lf" },
+                    { label: "4C. Counts (EA)", value: "counts_ea" },
+                  ]}
+                />
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
                 <input

@@ -6,6 +6,7 @@ import {
   Row,
   Col,
   Table,
+  Tabs,
   Tag,
   Button,
   Space,
@@ -25,9 +26,10 @@ import {
 } from "@ant-design/icons";
 import ProjectAiAgentsModal from "@component/Project/ProjectAiAgentsModal";
 
-const AiAgentsDashboard = ({ runs: initialRuns = [] }) => {
+const AiAgentsDashboard = ({ runs: initialRuns = [], desktopJobs: initialDesktopJobs = [] }) => {
   const [api, contextHolder] = notification.useNotification();
   const [runs, setRuns] = useState(initialRuns);
+  const [desktopJobs, setDesktopJobs] = useState(initialDesktopJobs);
   const [search, setSearch] = useState("");
   const [approvalFilter, setApprovalFilter] = useState("all");
   const [activeProject, setActiveProject] = useState(null);
@@ -35,9 +37,10 @@ const AiAgentsDashboard = ({ runs: initialRuns = [] }) => {
 
   const reloadRuns = () => {
     router.reload({
-      only: ["runs"],
+      only: ["runs", "desktopJobs"],
       onSuccess: (page) => {
         if (page?.props?.runs) setRuns(page.props.runs);
+        if (page?.props?.desktopJobs) setDesktopJobs(page.props.desktopJobs);
       },
     });
   };
@@ -309,48 +312,146 @@ const AiAgentsDashboard = ({ runs: initialRuns = [] }) => {
         </Col>
       </Row>
 
-      {/* Filters + Runs Table */}
+      {/* Tabs: AI Runs + Desktop 8-Agent Marking Queue */}
       <Card size="small" style={{ borderRadius: 10 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 10,
-            marginBottom: 12,
-          }}
-        >
-          <Input.Search
-            placeholder="Search by project, client, or status..."
-            allowClear
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ maxWidth: 320 }}
-          />
-          <Select
-            value={approvalFilter}
-            onChange={setApprovalFilter}
-            style={{ width: 190 }}
-            options={[
-              { value: "all", label: "All Approval States" },
-              { value: "pending_review", label: "Pending Review" },
-              { value: "approved", label: "Approved" },
-              { value: "revision_requested", label: "Revision Requested" },
-            ]}
-          />
-        </div>
+        <Tabs
+          items={[
+            {
+              key: "runs",
+              label: `AI Pipeline Runs (${runs.length})`,
+              children: (
+                <>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: 10,
+                      marginBottom: 12,
+                    }}
+                  >
+                    <Input.Search
+                      placeholder="Search by project, client, or status..."
+                      allowClear
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      style={{ maxWidth: 320 }}
+                    />
+                    <Select
+                      value={approvalFilter}
+                      onChange={setApprovalFilter}
+                      style={{ width: 190 }}
+                      options={[
+                        { value: "all", label: "All Approval States" },
+                        { value: "pending_review", label: "Pending Review" },
+                        { value: "approved", label: "Approved" },
+                        { value: "revision_requested", label: "Revision Requested" },
+                      ]}
+                    />
+                  </div>
 
-        <Table
-          size="middle"
-          rowKey="project_id"
-          columns={columns}
-          dataSource={filteredRuns}
-          pagination={{ pageSize: 15, showSizeChanger: true }}
-          scroll={{ x: 960 }}
-          locale={{
-            emptyText:
-              "No AI Agent runs yet. Open any project in All Projects and click the purple 🤖 button to run the 3-agent pipeline.",
-          }}
+                  <Table
+                    size="middle"
+                    rowKey="project_id"
+                    columns={columns}
+                    dataSource={filteredRuns}
+                    pagination={{ pageSize: 15, showSizeChanger: true }}
+                    scroll={{ x: 960 }}
+                    locale={{
+                      emptyText:
+                        "No AI Agent runs yet. Open any project in All Projects and click the purple 🤖 button to run the pipeline.",
+                    }}
+                  />
+                </>
+              ),
+            },
+            {
+              key: "desktop",
+              label: `Desktop Marking Queue — Agents 2–5 (${desktopJobs.length})`,
+              children: (
+                <Table
+                  size="middle"
+                  rowKey="id"
+                  dataSource={desktopJobs}
+                  pagination={{ pageSize: 12 }}
+                  scroll={{ x: 900 }}
+                  columns={[
+                    {
+                      title: "Project",
+                      render: (_, j) => (
+                        <div>
+                          <strong>{j.project_title}</strong>
+                          <div style={{ fontSize: 11, color: "#64748b" }}>
+                            #{j.project_id} · {j.client_name}
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      title: "Target Trades",
+                      dataIndex: "target_trades",
+                      render: (trades = []) => (
+                        <Space size={4} wrap>
+                          {(trades || []).map((t) => (
+                            <Tag key={t} color="purple">{t.toUpperCase()}</Tag>
+                          ))}
+                        </Space>
+                      ),
+                    },
+                    {
+                      title: "8-Agent Stage",
+                      render: (_, j) => (
+                        <Tag color="geekblue">Stage {j.agent_stage || 1} / 8</Tag>
+                      ),
+                    },
+                    {
+                      title: "Status & Visual QA",
+                      render: (_, j) => (
+                        <Space size={4}>
+                          <Tag color={j.status === "completed" ? "success" : j.status === "failed" ? "error" : "processing"}>
+                            {String(j.status || "pending").toUpperCase()}
+                          </Tag>
+                          {j.visual_qa_status && (
+                            <Tag color={j.visual_qa_status === "PASS" ? "green" : "orange"}>
+                              Visual QA: {j.visual_qa_status}
+                            </Tag>
+                          )}
+                        </Space>
+                      ),
+                    },
+                    {
+                      title: "Deliverables",
+                      render: (_, j) => (
+                        <Space size={6}>
+                          {j.marked_pdf_url && (
+                            <Button
+                              size="small"
+                              type="primary"
+                              icon={<DownloadOutlined />}
+                              style={{ background: "#16a34a", borderColor: "#16a34a" }}
+                              href={j.marked_pdf_url}
+                              target="_blank"
+                            >
+                              Marked PDF
+                            </Button>
+                          )}
+                          <Button
+                            size="small"
+                            icon={<EyeOutlined />}
+                            onClick={() =>
+                              setActiveProject({ id: j.project_id, project_title: j.project_title })
+                            }
+                          >
+                            Workspace
+                          </Button>
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
         />
       </Card>
 

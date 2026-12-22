@@ -46,8 +46,13 @@ class DesktopJobQueue
         return null;
     }
 
-    public function enqueue(Project $project, string $dispatchedBy = 'Admin', string $notes = ''): array
-    {
+    public function enqueue(
+        Project $project,
+        string $dispatchedBy = 'Admin',
+        string $notes = '',
+        string $blueprintUrl = '',
+        array $targetTrades = ['flooring_sf']
+    ): array {
         $project->loadMissing('client');
         $orchestrator = new ProjectAgentOrchestrator();
         $aiState = $orchestrator->getState($project->id);
@@ -59,11 +64,16 @@ class DesktopJobQueue
             'client_name' => $project->client?->client_name ?? '—',
             'project_status' => $project->project_status ?? 'Pending',
             'project_address' => $project->project_address ?? '',
-            'status' => 'pending', // pending | in_bluebeam | syncing | completed | failed
+            'blueprint_url' => trim($blueprintUrl) ?: (string) ($project->project_link ?? ''),
+            'target_trades' => array_values($targetTrades ?: ['flooring_sf']),
+            'status' => 'pending', // pending | in_bluebeam | marking | visual_qa | syncing | completed | failed
+            'agent_stage' => 1, // 1..8
             'notes' => trim($notes),
             'dispatched_by' => $dispatchedBy,
             'scope_checklist' => $aiState['scope']['scope_checklist'] ?? [],
             'scope_summary' => $aiState['scope']['summary'] ?? '',
+            'marked_pdf_url' => null,
+            'visual_qa_status' => null,
             'boq_total' => $aiState['boq']['grand_total'] ?? null,
             'qa_score' => $aiState['qa']['score'] ?? null,
             'created_at' => now()->toIso8601String(),

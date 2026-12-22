@@ -80,6 +80,7 @@ class AiAgentReleaseController extends Controller
         }
 
         $token = $user->createToken('ai-desktop-agent')->plainTextToken;
+        $openaiConfigured = !empty(env('OPENAI_API_KEY')) || !empty(config('services.openai.key'));
 
         return response()->json([
             'ok' => true,
@@ -88,8 +89,11 @@ class AiAgentReleaseController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'avatar_url' => !empty($user->picture_path) ? url('storage/' . ltrim($user->picture_path, '/')) : null,
             ],
             'allowed_apps' => $access['apps'],
+            'openai_configured' => $openaiConfigured,
+            'logo_url' => url('/images/logo.png'),
         ]);
     }
 
@@ -100,6 +104,7 @@ class AiAgentReleaseController extends Controller
             return response()->json(['ok' => false, 'message' => 'Unauthenticated.'], 401);
         }
         $access = $accessConfig->getUserAccess((int) $user->id);
+        $openaiConfigured = !empty(env('OPENAI_API_KEY')) || !empty(config('services.openai.key'));
         return response()->json([
             'ok' => $access['allowed'],
             'message' => $access['reason'],
@@ -107,8 +112,11 @@ class AiAgentReleaseController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'avatar_url' => !empty($user->picture_path) ? url('storage/' . ltrim($user->picture_path, '/')) : null,
             ],
             'allowed_apps' => $access['apps'],
+            'openai_configured' => $openaiConfigured,
+            'logo_url' => url('/images/logo.png'),
         ]);
     }
 

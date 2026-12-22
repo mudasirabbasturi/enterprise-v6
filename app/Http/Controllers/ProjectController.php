@@ -76,6 +76,8 @@ class ProjectController extends Controller
             'project' => $project,
         ]);
 
+        \App\Services\ProjectDueNotifier::syncProjectNotification($project);
+
         return response()->json([
             'message' => 'Project updated successfully.',
             'project' => $project,
@@ -662,6 +664,10 @@ class ProjectController extends Controller
             'project' => $project,
         ]);
 
+        if (in_array($field, ['project_status', 'project_due_date'], true)) {
+            \App\Services\ProjectDueNotifier::syncProjectNotification($project);
+        }
+
         return response()->json([
             'message' => ucfirst(str_replace('_', ' ', $field)) . ' updated successfully.',
             'project' => $project,
@@ -691,6 +697,10 @@ class ProjectController extends Controller
         $updatedCount = Project::whereIn('id', $projectIds)->update([
             'project_status' => $newStatus,
         ]);
+
+        foreach (Project::whereIn('id', $projectIds)->get() as $proj) {
+            \App\Services\ProjectDueNotifier::syncProjectNotification($proj);
+        }
 
         $this->broadcastMessage('project-channel', 'event-project-updated', [
             'message' => $user->name . ' updated ' . $updatedCount . ' project(s) to ' . $newStatus,
@@ -763,6 +773,8 @@ class ProjectController extends Controller
                 'userEmail' => $userEmail,
                 'project' => $project,
             ]);
+
+            \App\Services\ProjectDueNotifier::syncProjectNotification($project, [(int) $validated['user_id']]);
 
             return response()->json([
                 'message' => 'Successfully joined project.',
