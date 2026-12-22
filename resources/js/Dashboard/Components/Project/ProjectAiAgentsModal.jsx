@@ -42,6 +42,7 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
   const [approvalNote, setApprovalNote] = useState("");
   const [applyPoints, setApplyPoints] = useState(false);
   const [savingApproval, setSavingApproval] = useState(false);
+  const [dispatchingDesktop, setDispatchingDesktop] = useState(false);
 
   useEffect(() => {
     if (!open || !project?.id) return;
@@ -128,6 +129,27 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
       });
     } finally {
       setSavingApproval(false);
+    }
+  };
+
+  const dispatchToDesktop = async () => {
+    if (!project?.id) return;
+    setDispatchingDesktop(true);
+    try {
+      await axios.post(`/projects/${project.id}/ai-agents/dispatch-desktop`);
+      api.success({
+        message: "Sent to Desktop AI Agent",
+        description: `${project.project_title} is now in the Desktop AI Operator's job queue.`,
+        placement: "topRight",
+      });
+    } catch (err) {
+      api.error({
+        message: "Dispatch Failed",
+        description: err.response?.data?.message || err.message,
+        placement: "topRight",
+      });
+    } finally {
+      setDispatchingDesktop(false);
     }
   };
 
@@ -386,6 +408,15 @@ const ProjectAiAgentsModal = ({ project, open, onClose, onStateUpdated }) => {
                   </Button>
                   <Button size="small" loading={runningStage === "qa"} disabled={Boolean(runningStage)} onClick={() => runStage("qa")}>
                     3. QA Audit
+                  </Button>
+                  <Button
+                    size="small"
+                    type="dashed"
+                    loading={dispatchingDesktop}
+                    style={{ borderColor: "#2563eb", color: "#2563eb", fontWeight: 600 }}
+                    onClick={dispatchToDesktop}
+                  >
+                    Send to Desktop Agent
                   </Button>
                 </Space>
                 <Space size={6}>

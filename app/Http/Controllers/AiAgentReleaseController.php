@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\MultiAgent\AiAgentAccessConfig;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
@@ -36,12 +39,85 @@ class AiAgentReleaseController extends Controller
         );
     }
 
-    public function index()
+    public function index(AiAgentAccessConfig $accessConfig)
     {
         $releases = $this->loadReleases();
+        $users = User::select('id', 'name', 'email')->orderBy('name')->get();
         return Inertia::render('Pages/Settings/AiAgentRelease', [
             'initialReleases' => $releases,
+            'accessConfig' => $accessConfig->getConfig(),
+            'users' => $users,
         ]);
+    }
+
+    public function updateAccessConfig(Request $request, AiAgentAccessConfig $accessConfig)
+    {
+        $data = $request->validate([
+            'api_enabled' => 'required|boolean',
+            'default_apps' => 'nullable|array',
+            'user_permissions' => 'nullable|array',
+        ]);
+
+        $saved = $accessConfig->saveConfig($data);
+        return response()->json(['ok' => true, 'accessConfig' => $saved]);
+    }
+
+    public function desktopLogin(Request $request, AiAgentAccessConfig $accessConfig)
+    {
+        $data = $request->validate([
+            'email' => 'required|email',
+            'password' => 'required|string',
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+        if (!$user || !Hash::check($data['password'], $user->password)) {
+            return response()->json(['ok' => false, 'message' => 'Invalid email or password.'], 401);
+        }
+
+        $access = $accessConfig->getUserAccess((int) $user->id);
+        if (!$access['allowed']) {
+            return response()->json(['ok' => false, 'message' => $access['reason'] ?? 'Access denied.'], 403);
+        }
+
+        $token = $user->createToken('ai-desktop-agent')->plainTextToken;
+
+        return response()->json([
+            'ok' => true,
+            'token' => $token,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+            ],
+            'allowed_apps' => $access['apps'],
+        ]);
+    }
+
+    public function desktopMe(Request $request, AiAgentAccessConfig $accessConfig)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['ok' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+        $access = $accessConfig->getUserAccess((int) $user->id);
+        return response()->json([
+            'ok' => $access['allowed'],
+            'message' => $access['reason'],
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+            ],
+            'allowed_apps' => $access['apps'],
+        ]);
+    }
+
+    public function desktopLogout(Request $request)
+    {
+        if ($request->user()?->currentAccessToken()) {
+            $request->user()->currentAccessToken()->delete();
+        }
+        return response()->json(['ok' => true]);
     }
 
     public function latest(Request $request)

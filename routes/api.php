@@ -48,6 +48,18 @@ Route::get('/track/activity/stats', [TrackingController::class, 'getActivityStat
 Route::get('/track/screenshots/latest-all', [TrackingController::class, 'getLatestAllUsersScreenshots']);
 Route::post('/track/ping', [TrackingController::class, 'pingTrackers']);
 
+// Desktop AI Agent Auth & Job Queue API (Polled + Manual Fetch + Ably Live)
+Route::prefix('ai-agent')->group(function () {
+    Route::post('/login', [\App\Http\Controllers\AiAgentReleaseController::class, 'desktopLogin']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me', [\App\Http\Controllers\AiAgentReleaseController::class, 'desktopMe']);
+        Route::post('/logout', [\App\Http\Controllers\AiAgentReleaseController::class, 'desktopLogout']);
+    });
+    Route::get('/jobs', [\App\Http\Controllers\ProjectMultiAgentController::class, 'desktopJobs']);
+    Route::post('/jobs/{jobId}/status', [\App\Http\Controllers\ProjectMultiAgentController::class, 'updateDesktopJob']);
+    Route::post('/jobs/{jobId}/upload-csv', [\App\Http\Controllers\ProjectMultiAgentController::class, 'uploadDesktopJobCsv']);
+});
+
 // Google Drive Configuration APIs
 Route::prefix('settings/google-drive')->group(function () {
     Route::get('', [GoogleDriveSettingController::class, 'getSettings']);

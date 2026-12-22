@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Services\MultiAgent\DesktopJobQueue;
 use App\Services\MultiAgent\ProjectAgentOrchestrator;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,6 +15,89 @@ class ProjectMultiAgentController extends Controller
         return Inertia::render('Pages/AiAgents/Dashboard', [
             'runs' => $orchestrator->listAllRuns(),
         ]);
+    }
+
+    public function dispatchToDesktop(Request $request, $projectId, DesktopJobQueue $queue)
+    {
+        $project = Project::with('client')->findOrFail($projectId);
+        $notes = (string) $request->input('notes', '');
+        $job = $queue->enqueue($project, $request->user()?->name ?? 'Admin', $notes);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Project sent to Desktop AI Agent queue.',
+            'job' => $job,
+        ]);
+    }
+
+    public function desktopJobs(DesktopJobQueue $queue)
+    {
+        return response()->json([
+            'ok' => true,
+            'ably_key' => env('ABLY_API_KEY') ?: config('services.ably.key') ?: null,
+            'jobs' => $queue->listJobs(),
+        ]);
+    }
+
+    public function updateDesktopJob(Request $request, string $jobId, DesktopJobQueue $queue)
+    {
+        $data = $request->validate([
+            'status' => 'required|in:pending,in_bluebeam,syncing,completed,failed',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $meta = [];
+        if (array_key_exists('notes', $data)) {
+            $meta['operator_notes'] = (string) $data['notes'];
+        }
+
+        $job = $queue->updateStatus($jobId, $data['status'], $meta);
+        if (!$job) {
+            return response()->json(['ok' => false, 'message' => 'Job not found.'], 404);
+        }
+
+        return response()->json(['ok' => true, 'job' => $job]);
+    }
+
+    public function uploadDesktopJobCsv(
+        Request $request,
+        string $jobId,
+        DesktopJobQueue $queue,
+        ProjectAgentOrchestrator $orchestrator
+    ) {
+        $job = $queue->getJob($jobId);
+        if (!$job) {
+            return response()->json(['ok' => false, 'message' => 'Job not found.'], 404);
+        }
+
+        $request->validate([
+            'takeoff_csv_file' => 'required|file|max:5120',
+            'waste_pct' => 'nullable|numeric|min:0|max:50',
+        ]);
+
+        $project = Project::with('client:id,name,notes')->findOrFail($job['project_id']);
+        $takeoffCsv = (string) file_get_contents($request->file('takeoff_csv_file')->getRealPath());
+        $wastePct = (float) $request->input('waste_pct', 10);
+
+        $queue->updateStatus($jobId, 'syncing');
+
+        try {
+            $state = $orchestrator->run($project, 'all', $takeoffCsv, $wastePct);
+            $updatedJob = $queue->updateStatus($jobId, 'completed', [
+                'boq_total' => $state['boq']['grand_total'] ?? null,
+                'qa_score' => $state['qa']['score'] ?? null,
+            ]);
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'Bluebeam CSV processed by BOQ & QA Agents.',
+                'job' => $updatedJob,
+                'state' => $state,
+            ]);
+        } catch (\Throwable $e) {
+            $queue->updateStatus($jobId, 'failed', ['error' => $e->getMessage()]);
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
     }
 
     public function approve(Request $request, $projectId, ProjectAgentOrchestrator $orchestrator)

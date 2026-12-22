@@ -307,6 +307,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/projects/{project}/ai-agents', [\App\Http\Controllers\ProjectMultiAgentController::class, 'show'])->name('project.ai-agents.show');
     Route::post('/projects/{project}/ai-agents/run', [\App\Http\Controllers\ProjectMultiAgentController::class, 'run'])->name('project.ai-agents.run');
     Route::post('/projects/{project}/ai-agents/approval', [\App\Http\Controllers\ProjectMultiAgentController::class, 'approve'])->name('project.ai-agents.approve');
+    Route::post('/projects/{project}/ai-agents/dispatch-desktop', [\App\Http\Controllers\ProjectMultiAgentController::class, 'dispatchToDesktop'])->name('project.ai-agents.dispatch-desktop');
     Route::get('/projects/{project}/ai-agents/export-boq', [\App\Http\Controllers\ProjectMultiAgentController::class, 'exportBoq'])->name('project.ai-agents.export-boq');
 
     // System Settings & Configurations (Strictly requires 'V/U Config' permission)
@@ -332,6 +333,7 @@ Route::middleware(['auth'])->group(function () {
         // Desktop AI Agent App Release & Update Management
         Route::get('/settings/ai-agent-release', [\App\Http\Controllers\AiAgentReleaseController::class, 'index'])->name('settings.ai-agent-release.index');
         Route::post('/settings/ai-agent-release/store', [\App\Http\Controllers\AiAgentReleaseController::class, 'store'])->name('settings.ai-agent-release.store');
+        Route::post('/settings/ai-agent-release/access-config', [\App\Http\Controllers\AiAgentReleaseController::class, 'updateAccessConfig'])->name('settings.ai-agent-release.access-config');
         Route::delete('/settings/ai-agent-release/{id}', [\App\Http\Controllers\AiAgentReleaseController::class, 'destroy'])->name('settings.ai-agent-release.destroy');
     });
 

@@ -7,6 +7,9 @@ import {
   Col,
   Input,
   Select,
+  Switch,
+  Checkbox,
+  Table,
   Button,
   Space,
   Tag,
@@ -28,9 +31,43 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 
-const AiAgentRelease = ({ initialReleases = [] }) => {
+const AiAgentRelease = ({ initialReleases = [], accessConfig: initialAccess = {}, users = [] }) => {
   const [api, contextHolder] = notification.useNotification();
   const [releases, setReleases] = useState(initialReleases);
+  const [apiEnabled, setApiEnabled] = useState(initialAccess?.api_enabled ?? true);
+  const [defaultApps, setDefaultApps] = useState(initialAccess?.default_apps || ["bluebeam", "planswift"]);
+  const [userPerms, setUserPerms] = useState(initialAccess?.user_permissions || {});
+  const [savingAccess, setSavingAccess] = useState(false);
+
+  const saveAccessConfig = async () => {
+    setSavingAccess(true);
+    try {
+      await axios.post("/settings/ai-agent-release/access-config", {
+        api_enabled: apiEnabled,
+        default_apps: defaultApps,
+        user_permissions: userPerms,
+      });
+      api.success({
+        message: "AI Agent Access Settings Saved",
+        description: "Desktop AI Agent API status and per-user Bluebeam/PlanSwift permissions updated.",
+      });
+    } catch (err) {
+      api.error({
+        message: "Save Failed",
+        description: err.response?.data?.message || err.message,
+      });
+    } finally {
+      setSavingAccess(false);
+    }
+  };
+
+  const setUserPermField = (userId, field, value) => {
+    const key = String(userId);
+    setUserPerms((prev) => {
+      const cur = prev[key] || { enabled: true, apps: [...defaultApps] };
+      return { ...prev, [key]: { ...cur, [field]: value } };
+    });
+  };
   const [draft, setDraft] = useState({
     version: "",
     platform: "macos",
@@ -178,6 +215,100 @@ const AiAgentRelease = ({ initialReleases = [] }) => {
               </Button>
             )}
           </div>
+        </Card>
+
+        {/* Global API Enable + Per-User App Access Control */}
+        <Card
+          title={
+            <Space>
+              <SafetyCertificateOutlined style={{ color: "#16a34a" }} />
+              <span>AI Desktop Agent API &amp; Per-User App Access (Bluebeam / PlanSwift)</span>
+            </Space>
+          }
+          extra={
+            <Button
+              type="primary"
+              size="small"
+              loading={savingAccess}
+              style={{ background: "#16a34a", borderColor: "#16a34a" }}
+              onClick={saveAccessConfig}
+            >
+              Save Access Control
+            </Button>
+          }
+          style={{ borderRadius: 12 }}
+          styles={{ body: { padding: 16 } }}
+        >
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", marginBottom: 14 }}>
+            <Space>
+              <Switch checked={apiEnabled} onChange={setApiEnabled} />
+              <strong>Enable Desktop AI Agent API</strong>
+              <Tag color={apiEnabled ? "green" : "red"}>{apiEnabled ? "ACTIVE" : "DISABLED"}</Tag>
+            </Space>
+            <Space>
+              <span style={{ fontSize: 12, color: "#475569", fontWeight: 600 }}>Default Allowed Apps:</span>
+              <Checkbox.Group
+                value={defaultApps}
+                onChange={setDefaultApps}
+                options={[
+                  { label: "Bluebeam Revu", value: "bluebeam" },
+                  { label: "PlanSwift", value: "planswift" },
+                ]}
+              />
+            </Space>
+          </div>
+
+          <Table
+            size="small"
+            rowKey="id"
+            pagination={{ pageSize: 6 }}
+            dataSource={users}
+            columns={[
+              {
+                title: "Employee",
+                key: "user",
+                render: (_, u) => (
+                  <div>
+                    <strong>{u.name}</strong>
+                    <div style={{ fontSize: 11, color: "#64748b" }}>{u.email}</div>
+                  </div>
+                ),
+              },
+              {
+                title: "Desktop Agent Login",
+                key: "enabled",
+                width: 160,
+                render: (_, u) => {
+                  const row = userPerms[String(u.id)] || { enabled: true, apps: defaultApps };
+                  return (
+                    <Switch
+                      size="small"
+                      checked={row.enabled}
+                      onChange={(val) => setUserPermField(u.id, "enabled", val)}
+                    />
+                  );
+                },
+              },
+              {
+                title: "Allowed Takeoff Apps",
+                key: "apps",
+                render: (_, u) => {
+                  const row = userPerms[String(u.id)] || { enabled: true, apps: defaultApps };
+                  return (
+                    <Checkbox.Group
+                      disabled={!row.enabled}
+                      value={row.apps}
+                      onChange={(vals) => setUserPermField(u.id, "apps", vals)}
+                      options={[
+                        { label: "Bluebeam Revu", value: "bluebeam" },
+                        { label: "PlanSwift", value: "planswift" },
+                      ]}
+                    />
+                  );
+                },
+              },
+            ]}
+          />
         </Card>
 
         {/* Upload & Publish Card */}
